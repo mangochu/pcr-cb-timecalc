@@ -1212,3 +1212,75 @@ textarea,
   gap: 4px;
   font-size: 0.9rem;
 }
+
+/* 還沒有時間軸時的引導：換算結果位置的提示卡 */
+.timeline-view.empty-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px 16px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  text-align: center;
+  white-space: normal;
+  border-style: dashed;
+}
+
+.empty-guide p {
+  margin: 0;
+}
+
+.empty-guide-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.empty-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+.empty-guide-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 16px;
+}
+
+/* 觸控裝置沒有 Ctrl+V，不顯示這行 */
+@media (pointer: coarse) {
+  .fine-pointer-only {
+    display: none;
+  }
+}
+
+/* 引導光暈：提示「可以點這裡」，有了時間軸就消失 */
+@keyframes hint-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+.hint-pulse {
+  position: relative;
+  z-index: 1;
+  border-color: var(--accent);
+  animation: hint-pulse 1.8s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint-pulse {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}

@@ -36,6 +36,16 @@ const saveTitleInput = ref<HTMLInputElement>()
 const saveTitle = ref('')
 const ocrPanel = ref<InstanceType<typeof OcrPanel>>()
 const ocrState = ref<OcrPanelState>('idle')
+const inputBox = ref<HTMLTextAreaElement>()
+
+// 還沒有時間軸、也沒在辨識圖片：顯示引導（換算結果位置的提示卡＋按鈕光暈）
+const showGuide = computed(() => !input.value.trim() && ocrState.value === 'idle')
+
+async function startTyping() {
+  if (mobileView.value === 'output') mobileView.value = 'input'
+  await nextTick()
+  inputBox.value?.focus()
+}
 
 // 紀錄：從右邊（按鈕那側）滑出的抽屜
 const drawerOpen = ref(false)
@@ -185,7 +195,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
           <button
             type="button"
             class="header-button"
-            :class="{ attention: ocrState === 'pending' }"
+            :class="{ attention: ocrState === 'pending', 'hint-pulse': showGuide }"
             title="從截圖辨識時間軸（也可以直接 Ctrl+V 貼上截圖）"
             @click="ocrPanel?.open(true)"
           >
@@ -292,6 +302,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
           :key="v.value"
           type="button"
           :aria-pressed="mobileView === v.value"
+          :class="{ 'hint-pulse': showGuide && v.value === 'input' && mobileView === 'output' }"
           @click="mobileView = v.value"
         >
           {{ v.label }}
@@ -307,7 +318,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
               <ExpandButton :expanded="expanded === 'input'" label="完整時間軸" @toggle="toggleExpand('input')" />
             </span>
           </div>
-          <textarea v-model="input" spellcheck="false" placeholder="1:30 OOXOO auto off&#10;1:18 涅妃>OOOOO&#10;>眞穗>OOXOO&#10;…" />
+          <textarea ref="inputBox" v-model="input" spellcheck="false" placeholder="1:30 OOXOO auto off&#10;1:18 涅妃>OOOOO&#10;>眞穗>OOXOO&#10;…" />
         </div>
         <div class="editor editor-output" :class="{ expanded: expanded === 'output' }">
           <div class="editor-head">
@@ -318,7 +329,37 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
               <ExpandButton :expanded="expanded === 'output'" label="換算結果" @toggle="toggleExpand('output')" />
             </span>
           </div>
-          <HighlightedTimeline :text="result?.text ?? ''" :color-time="colorTime" :color-ops="colorOps" />
+          <!-- 還沒有時間軸：告訴使用者從哪裡開始 -->
+          <div v-if="showGuide" class="timeline-view empty-guide">
+            <p class="empty-guide-title">還沒有時間軸</p>
+            <p class="muted">先把完整 1:30 的時間軸放進來，換算結果會顯示在這裡</p>
+            <div class="empty-guide-actions">
+              <button type="button" class="primary" @click="ocrPanel?.open(true)">
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
+                    <circle cx="5.5" cy="6.25" r="1.25" />
+                    <path d="M2 11.5l3.5-3 2.5 2 2.5-2.5 3.5 3.5" />
+                  </g>
+                </svg>
+                從截圖辨識
+              </button>
+              <button type="button" @click="startTyping">
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path
+                    d="M10.5 2.5l3 3L6 13H3v-3z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                貼上／輸入時間軸
+              </button>
+            </div>
+            <p class="muted fine-pointer-only">也可以直接按 <kbd>Ctrl</kbd>+<kbd>V</kbd> 貼上截圖</p>
+          </div>
+          <HighlightedTimeline v-else :text="result?.text ?? ''" :color-time="colorTime" :color-ops="colorOps" />
         </div>
       </section>
     </div>
