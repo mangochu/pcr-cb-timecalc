@@ -68,7 +68,7 @@ async function focusRenameButton(id: string) {
 <template>
   <section class="panel" aria-labelledby="history-title">
     <div class="panel-head">
-      <h2 id="history-title">近期紀錄</h2>
+      <h2 id="history-title">紀錄</h2>
       <!-- 收合抽屜的按鈕 -->
       <slot name="actions" />
     </div>

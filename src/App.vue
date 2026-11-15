@@ -9,6 +9,7 @@ import ExportDialog from './components/ExportDialog.vue'
 import ImportDialog from './components/ImportDialog.vue'
 import type { SharedEntry } from './lib/share'
 import HighlightedTimeline from './components/HighlightedTimeline.vue'
+import ExpandButton from './components/ExpandButton.vue'
 import type { OcrPanelState } from './ocr/protocol'
 
 type MobileView = 'input' | 'output' | 'both'
@@ -21,7 +22,6 @@ const SLIDER_TICKS = [1, 30, 60, 90]
 
 const remainingText = useStorage('remaining', '1:30')
 const input = useStorage('draft', '')
-const keepZero = useStorage('keepZero', false)
 const colorTime = useStorage('colorTime', true)
 const colorOps = useStorage('colorOps', true)
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
@@ -35,7 +35,7 @@ const saveTitle = ref('')
 const ocrPanel = ref<InstanceType<typeof OcrPanel>>()
 const ocrState = ref<OcrPanelState>('idle')
 
-// 近期紀錄：從左邊滑出的抽屜
+// 紀錄：從右邊（按鈕那側）滑出的抽屜
 const drawerOpen = ref(false)
 const drawerClose = ref<HTMLButtonElement>()
 
@@ -45,8 +45,17 @@ async function openDrawer() {
   drawerClose.value?.focus()
 }
 
+// 放大中的時間軸區塊（蓋滿整個畫面）
+const expanded = ref<'input' | 'output' | null>(null)
+
+function toggleExpand(which: 'input' | 'output') {
+  expanded.value = expanded.value === which ? null : which
+}
+
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && drawerOpen.value) drawerOpen.value = false
+  if (e.key !== 'Escape') return
+  if (drawerOpen.value) drawerOpen.value = false
+  else if (expanded.value) expanded.value = null
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -56,8 +65,9 @@ const remaining = computed(() => {
   return sec !== null && sec >= 1 && sec <= FULL_TIME ? sec : null
 })
 
+// 剛好 0:00 的軸一律保留（還來得及在最後一刻操作）
 const result = computed(() =>
-  remaining.value === null ? null : convertTimeline(input.value, { remaining: remaining.value, keepZero: keepZero.value }),
+  remaining.value === null ? null : convertTimeline(input.value, { remaining: remaining.value, keepZero: true }),
 )
 
 const canSave = computed(() => result.value !== null && input.value.trim() !== '')
@@ -126,14 +136,10 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
   input.value = mode === 'append' && input.value.trim() ? `${input.value.trimEnd()}\n${text}` : text
   showToast(mode === 'append' ? '已把辨識結果附加到完整時間軸' : '已用辨識結果取代完整時間軸')
 }
-
-function scrollToOcr() {
-  document.getElementById('ocr-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
 </script>
 
 <template>
-  <aside class="drawer" :class="{ open: drawerOpen }" aria-label="近期紀錄" :inert="!drawerOpen ? true : undefined">
+  <aside class="drawer" :class="{ open: drawerOpen }" aria-label="紀錄" :inert="!drawerOpen ? true : undefined">
     <HistoryPanel
       v-model:entries="historyEntries"
       @load="loadEntry"
@@ -147,14 +153,14 @@ function scrollToOcr() {
           ref="drawerClose"
           type="button"
           class="ghost icon"
-          aria-label="關閉近期紀錄"
+          aria-label="關閉紀錄"
           title="關閉"
           @click="drawerOpen = false"
         >
-          <!-- <-| 收合圖示，跟紀錄的刪除 ✕ 區分 -->
+          <!-- |-> 收合圖示（往右收回），跟紀錄的刪除 ✕ 區分 -->
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path
-              d="M11 8H2.5M6 4.5L2.5 8 6 11.5M13.5 3v10"
+              d="M5 8h8.5M10 4.5L13.5 8 10 11.5M2.5 3v10"
               fill="none"
               stroke="currentColor"
               stroke-width="1.6"
@@ -168,121 +174,148 @@ function scrollToOcr() {
   </aside>
   <div v-if="drawerOpen" class="drawer-backdrop" aria-hidden="true" @click="drawerOpen = false" />
 
-  <header class="site-header">
-    <div>
-      <h1>補償刀時間軸換算</h1>
-      <p class="subtitle">貼上完整 1:30 的時間軸，填入補償刀秒數，自動扣秒並刪掉來不及操作的軸。</p>
-    </div>
-    <button type="button" class="history-open" :aria-expanded="drawerOpen" @click="openDrawer">
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-        <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-      </svg>
-      近期紀錄
-      <span v-if="historyEntries.length" class="badge">{{ historyEntries.length }}</span>
-    </button>
-  </header>
-
   <main>
-    <section class="controls" aria-label="換算設定">
-      <label class="field">
-        <span class="field-label">補償刀秒數</span>
-        <span class="stepper">
-          <button type="button" @click="adjust(-1)" aria-label="減 1 秒">−</button>
+    <!-- 手機版這一塊剛好佔滿一個畫面，編輯框吃掉剩下的高度；圖片辨識是對話框，不佔版面 -->
+    <div class="screen">
+      <header class="site-header">
+        <h1>補償刀時間軸換算</h1>
+        <span class="header-actions">
+          <button
+            type="button"
+            class="header-button"
+            :class="{ attention: ocrState === 'pending' }"
+            title="從截圖辨識時間軸（也可以直接 Ctrl+V 貼上截圖）"
+            @click="ocrPanel?.open(true)"
+          >
+            <span v-if="ocrState === 'recognizing' || ocrState === 'recognizing-auto'" class="spinner" aria-hidden="true" />
+            <!-- 圖片圖示：外框、太陽、山 -->
+            <svg v-else viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
+                <circle cx="5.5" cy="6.25" r="1.25" />
+                <path d="M2 11.5l3.5-3 2.5 2 2.5-2.5 3.5 3.5" />
+              </g>
+            </svg>
+            <span class="header-label">圖片辨識</span>
+          </button>
+          <button type="button" class="header-button" :aria-expanded="drawerOpen" title="紀錄" @click="openDrawer">
+            <!-- 歷程圖示：逆時針箭頭繞著時鐘 -->
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.6 9.5A5.75 5.75 0 1 0 3.6 4.2" />
+                <path d="M3.4 1.6v2.8h2.8" />
+                <path d="M8 5v3.2l2.2 1.4" />
+              </g>
+            </svg>
+            <span class="header-label">紀錄</span>
+            <span v-if="historyEntries.length" class="badge">{{ historyEntries.length }}</span>
+          </button>
+        </span>
+      </header>
+
+      <section class="controls" aria-label="換算設定">
+        <label class="field">
+          <span class="field-label">補償刀秒數</span>
+          <span class="stepper">
+            <button type="button" @click="adjust(-1)" aria-label="減 1 秒">−</button>
+            <input
+              v-model="remainingText"
+              class="time-input"
+              :class="{ invalid: remaining === null }"
+              inputmode="numeric"
+              placeholder="0:59"
+              aria-describedby="offset-hint"
+            />
+            <button type="button" @click="adjust(1)" aria-label="加 1 秒">＋</button>
+          </span>
+        </label>
+        <div class="slider-field">
           <input
-            v-model="remainingText"
-            class="time-input"
-            :class="{ invalid: remaining === null }"
-            inputmode="numeric"
-            placeholder="0:59"
-            aria-describedby="offset-hint"
+            v-model.number="sliderValue"
+            type="range"
+            class="time-slider"
+            min="1"
+            :max="FULL_TIME"
+            step="1"
+            aria-label="補償刀秒數拉軸"
+            :aria-valuetext="formatTime(sliderValue)"
           />
-          <button type="button" @click="adjust(1)" aria-label="加 1 秒">＋</button>
-        </span>
-      </label>
-      <div class="slider-field">
-        <input
-          v-model.number="sliderValue"
-          type="range"
-          class="time-slider"
-          min="1"
-          :max="FULL_TIME"
-          step="1"
-          aria-label="補償刀秒數拉軸"
-          :aria-valuetext="formatTime(sliderValue)"
-        />
-        <span class="slider-scale" aria-hidden="true">
-          <span v-for="sec in SLIDER_TICKS" :key="sec" :style="{ left: `${((sec - 1) / (FULL_TIME - 1)) * 100}%` }">
-            {{ formatTime(sec) }}
+          <span class="slider-scale" aria-hidden="true">
+            <span v-for="sec in SLIDER_TICKS" :key="sec" :style="{ left: `${((sec - 1) / (FULL_TIME - 1)) * 100}%` }">
+              {{ formatTime(sec) }}
+            </span>
           </span>
+        </div>
+        <p id="offset-hint" class="offset-hint" :class="{ error: remaining === null }">
+          <template v-if="result">
+            <span class="nowrap">扣除 <strong>{{ result.offset }}</strong> 秒・</span><span class="nowrap"
+              >保留 {{ result.kept }} 個時間點・</span
+            ><span class="nowrap">刪除 {{ result.dropped }} 個</span>
+          </template>
+          <template v-else>請輸入 0:01 ～ 1:30 之間的時間（例如 0:59 或 59）</template>
+        </p>
+      </section>
+
+      <div v-if="ocrState !== 'idle'" class="ocr-banner" role="status">
+        <span class="ocr-banner-text">
+          <template v-if="ocrState === 'pending'">截圖辨識結果<strong>尚未套用</strong>到完整時間軸</template>
+          <template v-else>
+            <span class="spinner" aria-hidden="true" />
+            截圖辨識中…{{ ocrState === 'recognizing-auto' ? '完成後會自動套用到完整時間軸' : '完成後記得套用到完整時間軸' }}
+          </template>
+        </span>
+        <span class="actions">
+          <button type="button" class="ghost" @click="ocrPanel?.open()">查看辨識結果</button>
+          <button v-if="ocrState === 'pending'" type="button" class="primary" @click="ocrPanel?.apply('replace')">
+            取代完整時間軸
+          </button>
         </span>
       </div>
-      <p id="offset-hint" class="offset-hint" :class="{ error: remaining === null }">
-        <template v-if="result">
-          扣除 <strong>{{ result.offset }}</strong> 秒・保留 {{ result.kept }} 個時間點・刪除 {{ result.dropped }} 個
-        </template>
-        <template v-else>請輸入 0:01 ～ 1:30 之間的時間（例如 0:59 或 59）</template>
-      </p>
-      <label class="checkbox">
-        <input v-model="keepZero" type="checkbox" />
-        保留剛好 0:00 的軸
-      </label>
-    </section>
 
-    <div v-if="ocrState !== 'idle'" class="ocr-banner" role="status">
-      <span class="ocr-banner-text">
-        <template v-if="ocrState === 'pending'">截圖辨識結果<strong>尚未套用</strong>到完整時間軸</template>
-        <template v-else>
-          <span class="spinner" aria-hidden="true" />
-          截圖辨識中…{{ ocrState === 'recognizing-auto' ? '完成後會自動套用到完整時間軸' : '完成後記得套用到完整時間軸' }}
-        </template>
-      </span>
-      <span class="actions">
-        <button type="button" class="ghost" @click="scrollToOcr">查看辨識結果</button>
-        <button v-if="ocrState === 'pending'" type="button" class="primary" @click="ocrPanel?.apply('replace')">
-          取代完整時間軸
+      <div class="view-toggle" role="group" aria-label="切換顯示">
+        <button
+          v-for="v in MOBILE_VIEWS"
+          :key="v.value"
+          type="button"
+          :aria-pressed="mobileView === v.value"
+          @click="mobileView = v.value"
+        >
+          {{ v.label }}
         </button>
-      </span>
-    </div>
-
-    <div class="view-toggle" role="group" aria-label="切換顯示">
-      <button
-        v-for="v in MOBILE_VIEWS"
-        :key="v.value"
-        type="button"
-        :aria-pressed="mobileView === v.value"
-        @click="mobileView = v.value"
-      >
-        {{ v.label }}
-      </button>
-    </div>
-
-    <section class="editors" :data-view="mobileView">
-      <div class="editor editor-input">
-        <div class="editor-head">
-          <h2>完整時間軸（1:30）</h2>
-          <button type="button" class="ghost" :disabled="!input" @click="input = ''">清空</button>
-        </div>
-        <textarea v-model="input" spellcheck="false" placeholder="1:30 OOXOO auto off&#10;1:18 涅妃>OOOOO&#10;>眞穗>OOXOO&#10;…" />
       </div>
-      <div class="editor editor-output">
-        <div class="editor-head">
-          <h2>換算結果<template v-if="remaining !== null">（{{ formatTime(remaining) }}）</template></h2>
-          <span class="actions">
-            <label class="checkbox compact" title="時間上色">
-              <input v-model="colorTime" type="checkbox" />
-              時間上色
-            </label>
-            <label class="checkbox compact" title="跟前一個不同的 O/X、auto on/off 上色">
-              <input v-model="colorOps" type="checkbox" />
-              操作上色
-            </label>
-            <button type="button" class="ghost" :disabled="!canSave" @click="openSaveDialog">存紀錄</button>
-            <button type="button" class="primary" :disabled="!canSave" @click="copyResult">複製</button>
-          </span>
+
+      <section class="editors" :data-view="mobileView">
+        <div class="editor editor-input" :class="{ expanded: expanded === 'input' }">
+          <div class="editor-head">
+            <h2>完整時間軸（1:30）</h2>
+            <span class="actions">
+              <button type="button" class="ghost" :disabled="!input" @click="input = ''">清空</button>
+              <ExpandButton :expanded="expanded === 'input'" label="完整時間軸" @toggle="toggleExpand('input')" />
+            </span>
+          </div>
+          <textarea v-model="input" spellcheck="false" placeholder="1:30 OOXOO auto off&#10;1:18 涅妃>OOOOO&#10;>眞穗>OOXOO&#10;…" />
         </div>
-        <HighlightedTimeline :text="result?.text ?? ''" :color-time="colorTime" :color-ops="colorOps" />
-      </div>
-    </section>
+        <div class="editor editor-output" :class="{ expanded: expanded === 'output' }">
+          <div class="editor-head">
+            <h2>換算結果<template v-if="remaining !== null">（{{ formatTime(remaining) }}）</template></h2>
+            <span class="actions">
+              <label class="checkbox compact" title="時間上色">
+                <input v-model="colorTime" type="checkbox" />
+                時間<span class="narrow-hide">上色</span>
+              </label>
+              <label class="checkbox compact" title="跟前一個不同的 O/X、auto on/off 上色">
+                <input v-model="colorOps" type="checkbox" />
+                操作<span class="narrow-hide">上色</span>
+              </label>
+              <button type="button" class="ghost" :disabled="!canSave" @click="openSaveDialog">存紀錄</button>
+              <button type="button" class="primary" :disabled="!canSave" @click="copyResult">複製</button>
+              <ExpandButton :expanded="expanded === 'output'" label="換算結果" @toggle="toggleExpand('output')" />
+            </span>
+          </div>
+          <HighlightedTimeline :text="result?.text ?? ''" :color-time="colorTime" :color-ops="colorOps" />
+        </div>
+      </section>
+    </div>
 
     <OcrPanel ref="ocrPanel" v-model:state="ocrState" @text="onOcrText" />
   </main>

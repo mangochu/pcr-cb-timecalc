@@ -22,6 +22,13 @@ const error = ref('')
 const progress = ref({ done: 0, total: 0 })
 const dragging = ref(false)
 const fileInput = ref<HTMLInputElement>()
+const dialog = ref<HTMLDialogElement>()
+
+/** 打開辨識對話框；還沒有結果時直接跳出選檔 */
+function open(pickFile = false) {
+  if (!dialog.value?.open) dialog.value?.showModal()
+  if (pickFile && !previews.value.length && !rawText.value) fileInput.value?.click()
+}
 
 const busy = computed(() => progress.value.total > 0 && progress.value.done < progress.value.total)
 const text = computed({
@@ -40,9 +47,10 @@ function apply(mode: 'replace' | 'append') {
   if (!text.value.trim()) return
   emit('text', text.value, mode)
   appliedText.value = text.value
+  dialog.value?.close()
 }
 
-defineExpose({ apply })
+defineExpose({ apply, open })
 const statusText = computed(() => {
   if (!busy.value) return ''
   const n = `（${progress.value.done + 1}/${progress.value.total}）`
@@ -53,6 +61,7 @@ const statusText = computed(() => {
 async function run(files: File[]) {
   const images = files.filter((f) => f.type.startsWith('image/'))
   if (!images.length || busy.value) return
+  open()
   previews.value.forEach(URL.revokeObjectURL)
   previews.value = images.map((f) => URL.createObjectURL(f))
   rawText.value = ''
@@ -101,9 +110,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section id="ocr-panel" class="panel" aria-labelledby="ocr-title">
-    <div class="panel-head">
-      <h2 id="ocr-title">截圖轉文字（OCR）</h2>
+  <dialog ref="dialog" class="dialog ocr-dialog" aria-labelledby="ocr-title">
+    <div class="dialog-body">
+      <div class="panel-head">
+        <h2 id="ocr-title">圖片辨識</h2>
+        <button
+          type="button"
+          class="ghost icon"
+          aria-label="關閉圖片辨識"
+          title="關閉（辨識會在背景繼續）"
+          @click="dialog?.close()"
+        >
+          ✕
+        </button>
+      </div>
+
       <span class="panel-options">
         <label>
           模型
@@ -120,47 +141,47 @@ onBeforeUnmount(() => {
           辨識完自動套用到完整時間軸
         </label>
       </span>
-    </div>
 
-    <div
-      class="dropzone"
-      :class="{ dragging }"
-      role="button"
-      tabindex="0"
-      @click="fileInput?.click()"
-      @keydown.enter.space.prevent="fileInput?.click()"
-      @dragover.prevent="dragging = true"
-      @dragleave="dragging = false"
-      @drop.prevent="onDrop"
-    >
-      <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onFiles" />
-      <p><strong>拖曳圖片到這裡</strong>、點擊選擇檔案，或直接 <kbd>Ctrl</kbd>+<kbd>V</kbd> 貼上截圖</p>
-      <p class="muted">辨識完全在你的瀏覽器裡進行，圖片不會上傳。支援繁中、簡中、日文、英文；可一次放多張，會依序接起來。</p>
-    </div>
-
-    <p v-if="statusText" class="status"><span class="spinner" aria-hidden="true" />{{ statusText }}</p>
-    <p v-if="error" class="status error">{{ error }}</p>
-
-    <div v-if="previews.length || rawText" class="ocr-result">
-      <div class="thumbs">
-        <img v-for="src in previews" :key="src" :src="src" alt="上傳的截圖" />
+      <div
+        class="dropzone"
+        :class="{ dragging }"
+        role="button"
+        tabindex="0"
+        @click="fileInput?.click()"
+        @keydown.enter.space.prevent="fileInput?.click()"
+        @dragover.prevent="dragging = true"
+        @dragleave="dragging = false"
+        @drop.prevent="onDrop"
+      >
+        <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onFiles" />
+        <p><strong>拖曳圖片到這裡</strong>、點擊選擇檔案，或直接 <kbd>Ctrl</kbd>+<kbd>V</kbd> 貼上截圖</p>
+        <p class="muted">辨識完全在你的瀏覽器裡進行，圖片不會上傳。支援繁中、簡中、日文、英文；可一次放多張，會依序接起來。</p>
       </div>
-      <div class="ocr-text">
-        <textarea v-model="text" spellcheck="false" placeholder="辨識結果會出現在這裡，可以先手動修正再套用到完整時間軸" />
-        <div v-if="suspicious.length" class="warning" role="note">
-          <p>以下幾行的 O/X 不是 5 個，可能有字沒認到，請對照截圖修正：</p>
-          <ul>
-            <li v-for="s in suspicious" :key="s.line">
-              <span class="warning-line">第 {{ s.line }} 行</span><code>{{ s.text }}</code>
-            </li>
-          </ul>
+
+      <p v-if="statusText" class="status"><span class="spinner" aria-hidden="true" />{{ statusText }}</p>
+      <p v-if="error" class="status error">{{ error }}</p>
+
+      <div v-if="previews.length || rawText" class="ocr-result">
+        <div class="thumbs">
+          <img v-for="src in previews" :key="src" :src="src" alt="上傳的截圖" />
         </div>
-        <span class="actions">
-          <span v-if="pending && !busy" class="pending-hint">尚未套用</span>
-          <button type="button" class="ghost" :disabled="!text.trim()" @click="apply('append')">附加到完整時間軸</button>
-          <button type="button" class="primary" :disabled="!text.trim()" @click="apply('replace')">取代完整時間軸</button>
-        </span>
+        <div class="ocr-text">
+          <textarea v-model="text" spellcheck="false" placeholder="辨識結果會出現在這裡，可以先手動修正再套用到完整時間軸" />
+          <div v-if="suspicious.length" class="warning" role="note">
+            <p>以下幾行的 O/X 不是 5 個，可能有字沒認到，請對照截圖修正：</p>
+            <ul>
+              <li v-for="s in suspicious" :key="s.line">
+                <span class="warning-line">第 {{ s.line }} 行</span><code>{{ s.text }}</code>
+              </li>
+            </ul>
+          </div>
+          <span class="actions">
+            <span v-if="pending && !busy" class="pending-hint">尚未套用</span>
+            <button type="button" class="ghost" :disabled="!text.trim()" @click="apply('append')">附加到完整時間軸</button>
+            <button type="button" class="primary" :disabled="!text.trim()" @click="apply('replace')">取代完整時間軸</button>
+          </span>
+        </div>
       </div>
     </div>
-  </section>
+  </dialog>
 </template>
