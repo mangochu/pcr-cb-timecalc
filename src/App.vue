@@ -10,6 +10,8 @@ import ImportDialog from './components/ImportDialog.vue'
 import type { SharedEntry } from './lib/share'
 import HighlightedTimeline from './components/HighlightedTimeline.vue'
 import ExpandButton from './components/ExpandButton.vue'
+import SettingsDialog from './components/SettingsDialog.vue'
+import { useSettings } from './composables/useSettings'
 import type { OcrPanelState } from './ocr/protocol'
 
 type MobileView = 'input' | 'output' | 'both'
@@ -22,8 +24,8 @@ const SLIDER_TICKS = [1, 30, 60, 90]
 
 const remainingText = useStorage('remaining', '1:30')
 const input = useStorage('draft', '')
-const colorTime = useStorage('colorTime', true)
-const colorOps = useStorage('colorOps', true)
+const { theme, fontSize, colorTime, colorOps } = useSettings()
+const settingsDialog = ref<InstanceType<typeof SettingsDialog>>()
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
 const mobileView = useStorage<MobileView>('mobileView', 'output')
 const history = useHistory()
@@ -198,6 +200,18 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
             </svg>
             <span class="header-label">圖片辨識</span>
           </button>
+          <button type="button" class="header-button" title="設定" @click="settingsDialog?.open()">
+            <!-- 齒輪圖示（Lucide settings，ISC 授權） -->
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path
+                  d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+                />
+                <circle cx="12" cy="12" r="3" />
+              </g>
+            </svg>
+            <span class="header-label">設定</span>
+          </button>
           <button type="button" class="header-button" :aria-expanded="drawerOpen" title="紀錄" @click="openDrawer">
             <!-- 歷程圖示：逆時針箭頭繞著時鐘 -->
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -272,7 +286,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
         </span>
       </div>
 
-      <div class="view-toggle" role="group" aria-label="切換顯示">
+      <div class="view-toggle segmented" role="group" aria-label="切換顯示">
         <button
           v-for="v in MOBILE_VIEWS"
           :key="v.value"
@@ -299,14 +313,6 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
           <div class="editor-head">
             <h2>換算結果<template v-if="remaining !== null">（{{ formatTime(remaining) }}）</template></h2>
             <span class="actions">
-              <label class="checkbox compact" title="時間上色">
-                <input v-model="colorTime" type="checkbox" />
-                時間<span class="narrow-hide">上色</span>
-              </label>
-              <label class="checkbox compact" title="跟前一個不同的 O/X、auto on/off 上色">
-                <input v-model="colorOps" type="checkbox" />
-                操作<span class="narrow-hide">上色</span>
-              </label>
               <button type="button" class="ghost" :disabled="!canSave" @click="openSaveDialog">存紀錄</button>
               <button type="button" class="primary" :disabled="!canSave" @click="copyResult">複製</button>
               <ExpandButton :expanded="expanded === 'output'" label="換算結果" @toggle="toggleExpand('output')" />
@@ -320,6 +326,13 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     <OcrPanel ref="ocrPanel" v-model:state="ocrState" @text="onOcrText" />
   </main>
 
+  <SettingsDialog
+    ref="settingsDialog"
+    v-model:theme="theme"
+    v-model:font-size="fontSize"
+    v-model:color-time="colorTime"
+    v-model:color-ops="colorOps"
+  />
   <ExportDialog ref="exportDialog" :entries="historyEntries" @toast="showToast" />
   <ImportDialog ref="importDialog" :count="historyEntries.length" :has="history.has" @import="onImport" />
 

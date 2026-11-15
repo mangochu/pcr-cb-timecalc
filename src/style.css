@@ -15,12 +15,23 @@
   --time: #1971c2;
   --changed: #e03131;
   --radius: 10px;
+  /* 時間軸文字大小，設定裡可以調 */
+  --tl-font: 0.95rem;
   --mono: ui-monospace, 'Cascadia Mono', 'Consolas', 'Noto Sans Mono CJK TC', monospace;
   color-scheme: light dark;
 }
 
+:root[data-font='small'] {
+  --tl-font: 0.8rem;
+}
+
+:root[data-font='large'] {
+  --tl-font: 1.15rem;
+}
+
+/* 深色：跟隨系統（沒在設定裡選淺色時），或在設定裡固定深色 */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #14161b;
     --surface: #1d2027;
     --surface-2: #262a33;
@@ -37,6 +48,29 @@
     --time: #74c0fc;
     --changed: #ff6b6b;
   }
+}
+
+:root[data-theme='dark'] {
+  --bg: #14161b;
+  --surface: #1d2027;
+  --surface-2: #262a33;
+  --text: #e6e8ee;
+  --muted: #9aa1b0;
+  --border: #353a46;
+  --accent: #748ffc;
+  --accent-text: #0d1020;
+  --accent-soft: #252c48;
+  --danger: #ff8787;
+  --danger-soft: #3a1d1f;
+  --warn-bg: #3a2f17;
+  --warn-border: #7a5d1e;
+  --time: #74c0fc;
+  --changed: #ff6b6b;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 * {
@@ -342,35 +376,40 @@ select {
   transform: translateX(-50%);
 }
 
-/* 手機版：完整時間軸／換算結果／比對 切換 */
-.view-toggle {
-  display: none;
+/* 分段按鈕：手機版的檢視切換、設定裡的外觀／字體 */
+.segmented {
+  display: flex;
 }
 
-.view-toggle button {
+.segmented button {
   flex: 1;
   border-radius: 0;
   padding: 8px 4px;
 }
 
-.view-toggle button:first-child {
+.segmented button:first-child {
   border-radius: 8px 0 0 8px;
 }
 
-.view-toggle button:last-child {
+.segmented button:last-child {
   border-radius: 0 8px 8px 0;
 }
 
-.view-toggle button + button {
+.segmented button + button {
   margin-left: -1px;
 }
 
-.view-toggle button[aria-pressed='true'] {
+.segmented button[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
   position: relative;
+}
+
+/* 手機版才顯示：完整時間軸／換算結果／比對 切換 */
+.view-toggle {
+  display: none;
 }
 
 @media (max-width: 760px) {
@@ -562,7 +601,7 @@ textarea {
   background: var(--surface);
   padding: 12px 14px;
   font-family: var(--mono);
-  font-size: 0.95rem;
+  font-size: var(--tl-font);
   line-height: 1.6;
   tab-size: 2;
 }
@@ -577,7 +616,7 @@ textarea {
   background: var(--surface-2);
   padding: 12px 14px;
   font-family: var(--mono);
-  font-size: 0.95rem;
+  font-size: var(--tl-font);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -599,11 +638,6 @@ textarea {
   font-weight: inherit;
 }
 
-.checkbox.compact {
-  white-space: nowrap;
-  padding: 0;
-  margin-right: 4px;
-}
 
 @media (max-width: 760px) {
   .editors {
@@ -1022,9 +1056,6 @@ kbd {
     padding: 4px 10px;
   }
 
-  .checkbox.compact {
-    font-size: 0.85rem;
-  }
 
   textarea,
   .timeline-view {
@@ -1033,16 +1064,11 @@ kbd {
     max-height: none;
     resize: none;
     padding: 8px 10px;
-    font-size: 0.9rem;
   }
 }
 
-/* 很窄的手機：標題列按鈕只留圖示，「時間上色／操作上色」簡寫成「時間／操作」 */
-@media (max-width: 379px) {
-  .narrow-hide {
-    display: none;
-  }
-
+/* 手機：標題列按鈕只留圖示（文字給螢幕閱讀器） */
+@media (max-width: 760px) {
   .header-label {
     position: absolute;
     width: 1px;
@@ -1082,4 +1108,107 @@ kbd {
 textarea,
 .timeline-view {
   overscroll-behavior: contain;
+}
+
+/* 設定對話框 */
+.settings-section {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.settings-section legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.settings-section .checkbox {
+  padding: 0;
+}
+
+.settings-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* 手機／觸控裝置：按鈕加大到手指好按（至少約 40×44px），避免誤觸 */
+@media (max-width: 760px), (pointer: coarse) {
+  .header-actions {
+    gap: 8px;
+  }
+
+  .header-button {
+    min-width: 44px;
+    min-height: 40px;
+    justify-content: center;
+    padding: 6px 12px;
+  }
+
+  .editor-head .actions,
+  .panel-head .actions {
+    gap: 8px;
+  }
+
+  .editor-head button,
+  .panel-head button,
+  .dialog-actions button,
+  .history-footer button {
+    min-height: 40px;
+    padding: 6px 14px;
+  }
+
+  button.icon {
+    min-width: 44px;
+    min-height: 40px;
+  }
+
+  .stepper button {
+    width: 44px;
+    min-height: 40px;
+  }
+
+  .segmented button {
+    min-height: 40px;
+  }
+
+  .editor-head {
+    min-height: 40px;
+  }
+}
+
+.settings-footer {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* 功能更新紀錄 */
+.changelog {
+  display: grid;
+  gap: 16px;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.changelog-entry h3 {
+  margin: 0 0 6px;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.changelog-entry ul {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
 }

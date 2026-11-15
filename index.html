@@ -6,6 +6,15 @@
     <meta name="description" content="公主連結戰隊戰補償刀時間軸換算工具" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏱</text></svg>" />
     <title>補償刀時間軸換算</title>
+    <script>
+      // 在畫面出來前先套用外觀／字體設定，避免閃一下預設配色（跟 useSettings 同一組 key）
+      try {
+        const theme = JSON.parse(localStorage.getItem('pcr-cb-timecalc:theme'))
+        const font = JSON.parse(localStorage.getItem('pcr-cb-timecalc:fontSize'))
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+        if (font === 'small' || font === 'large') document.documentElement.dataset.font = font
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="app"></div>
