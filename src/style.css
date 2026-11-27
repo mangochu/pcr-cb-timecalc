@@ -1029,6 +1029,25 @@ kbd {
   transform: translate(-50%, 0);
 }
 
+/* 有新版本的提示：固定在畫面底部，按「更新」重新載入成新版 */
+.update-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 16px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+}
+
 /* 手機版：整頁固定是一個畫面、不會上下捲動；空間不夠時縮的是時間軸區塊（可以按放大） */
 @media (max-width: 760px) {
   html,

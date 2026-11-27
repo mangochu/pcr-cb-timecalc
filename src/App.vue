@@ -11,6 +11,7 @@ import type { SharedEntry } from './lib/share'
 import HighlightedTimeline from './components/HighlightedTimeline.vue'
 import ExpandButton from './components/ExpandButton.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
+import UpdatePrompt from './components/UpdatePrompt.vue'
 import { useSettings } from './composables/useSettings'
 import type { OcrPanelState } from './ocr/protocol'
 
@@ -366,6 +367,8 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
 
     <OcrPanel ref="ocrPanel" v-model:state="ocrState" @text="onOcrText" />
   </main>
+
+  <UpdatePrompt />
 
   <SettingsDialog
     ref="settingsDialog"
