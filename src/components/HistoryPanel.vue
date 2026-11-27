@@ -140,7 +140,7 @@ async function focusRenameButton(id: string) {
             />
           </svg>
         </button>
-        <button type="button" class="ghost icon" :aria-label="`刪除 ${e.title}`" title="刪除" @click="emit('remove', e.id)">✕</button>
+        <button type="button" class="ghost icon history-remove" :aria-label="`刪除 ${e.title}`" title="刪除" @click="emit('remove', e.id)">✕</button>
       </li>
     </VueDraggable>
     <div class="history-footer">

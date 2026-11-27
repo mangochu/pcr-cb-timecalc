@@ -964,6 +964,16 @@ kbd {
   outline-offset: -2px;
 }
 
+/* 刪除單筆紀錄的 ✕ 用紅色，跟其他按鈕區分 */
+.history-remove {
+  color: var(--danger);
+}
+
+.history-remove:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
 /* 每筆兩行：上面存檔時間（小字），下面秒數＋名稱 */
 .history-main {
   flex: 1;
