@@ -18,7 +18,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { formatRatios, locateUnitTable, readUnitRows } from './locate.ts'
+import { formatRatios, locateUnitTable, readElements, readUnitRows } from './locate.ts'
 import { buildUnits, nextRelease, stringifyUnitsFile } from './build.ts'
 import {
   ALIASES_PATH,
@@ -88,12 +88,12 @@ async function downloadDb(region: Region, version: string): Promise<string> {
   return path
 }
 
-function loadRows(region: Region, path: string, fp: Fingerprint) {
+function loadRows(region: Region, path: string, fp: Fingerprint, elementFp?: Record<string, number>) {
   const db = new DatabaseSync(path, { readOnly: true })
   try {
     const loc = locateUnitTable(db, fp)
     console.log(`${region} 角色表：${loc.table.slice(0, 15)}…（${formatRatios(loc.ratios)}）`)
-    return readUnitRows(db, loc)
+    return { rows: readUnitRows(db, loc), elements: elementFp ? readElements(db, elementFp) : new Map<number, number>() }
   } finally {
     db.close()
   }
@@ -162,13 +162,14 @@ async function main() {
     return
   }
 
-  const fp = readJson<{ jp: Fingerprint; tw: Fingerprint }>(FINGERPRINT_PATH)
+  const fp = readJson<{ jp: Fingerprint; tw: Fingerprint; element: Record<string, number> }>(FINGERPRINT_PATH)
   if (!fp) throw new Error(`找不到 ${FINGERPRINT_PATH}`)
 
-  const jpRows = loadRows('jp', args['jp-db'] ?? (await downloadDb('jp', versions.jp)), fp.jp)
-  const twRows = loadRows('tw', args['tw-db'] ?? (await downloadDb('tw', versions.tw)), fp.tw)
+  const jp = loadRows('jp', args['jp-db'] ?? (await downloadDb('jp', versions.jp)), fp.jp, fp.element)
+  const { rows: twRows } = loadRows('tw', args['tw-db'] ?? (await downloadDb('tw', versions.tw)), fp.tw)
+  const jpRows = jp.rows
   const now = new Date()
-  const built = buildUnits(jpRows, twRows, now)
+  const built = buildUnits(jpRows, twRows, now, jp.elements)
   const next = [nextRelease(jpRows, now), nextRelease(twRows, now)].filter((t) => t !== undefined).sort()[0]
 
   if (previous && built.length < previous.units.length * (1 - MAX_SHRINK)) {

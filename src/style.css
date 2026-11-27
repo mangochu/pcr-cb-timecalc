@@ -1552,6 +1552,43 @@ textarea,
   color: var(--accent);
 }
 
+.team-bar-hint.pending {
+  color: var(--danger);
+}
+
+/* 待選版本：問號佔位，跟空位區分 */
+.team-slot.pending .unit-icon.placeholder {
+  border-style: solid;
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* 頭像右下角的屬性標記 */
+.unit-icon-wrap {
+  position: relative;
+  display: block;
+}
+
+.element-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--surface);
+  /* 方形，跟紅色圓形的移除 ✕ 區分 */
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .team-suggested {
   display: grid;
   gap: 4px;

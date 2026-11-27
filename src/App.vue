@@ -15,7 +15,7 @@ import UpdatePrompt from './components/UpdatePrompt.vue'
 import TeamBar from './components/TeamBar.vue'
 import TeamPicker from './components/TeamPicker.vue'
 import type { TeamMember } from './lib/units'
-import { detectTeam } from './lib/detectTeam'
+import { detectTeam, type DetectedTeam, type PendingChoice } from './lib/detectTeam'
 import { useSettings } from './composables/useSettings'
 import type { OcrPanelState } from './ocr/protocol'
 
@@ -32,25 +32,37 @@ const input = useStorage('draft', '')
 const team = useStorage<TeamMember[]>('team', [])
 /** 目前的隊伍是從時間軸自動帶入的（還沒手動改過），隊伍列會標示出來 */
 const teamAuto = useStorage('teamAuto', false)
+/** 時間軸只寫名字、分不出是哪個版本的角色，等使用者在選角視窗選 */
+const teamPending = useStorage<PendingChoice[]>('teamPending', [])
 const teamPicker = ref<InstanceType<typeof TeamPicker>>()
 
 // 時間軸裡出現的角色
-const detectedTeam = computed(() => detectTeam(input.value))
+const detected = computed(() => detectTeam(input.value))
 
 function setTeam(next: TeamMember[]) {
   team.value = next
   teamAuto.value = false
 }
 
+function setPending(next: PendingChoice[]) {
+  teamPending.value = next
+  teamAuto.value = false
+}
+
+function applyDetected(result: DetectedTeam) {
+  team.value = result.team
+  teamPending.value = result.pending
+  teamAuto.value = result.team.length + result.pending.length > 0
+}
+
 // 隊伍是空的，而且時間軸裡出現的角色變了（貼上、辨識、載入新的時間軸）就自動帶入。
 // 只看「出現的角色有沒有變」，所以手動清空隊伍後不會馬上又被填回去；
 // 已經有隊伍就不動，改在選角視窗裡列出來讓使用者自己加
 watch(
-  () => detectedTeam.value.map((m) => m.id).join(),
+  () => JSON.stringify(detected.value),
   () => {
-    if (team.value.length || !detectedTeam.value.length) return
-    team.value = detectedTeam.value
-    teamAuto.value = true
+    if (team.value.length || teamPending.value.length) return
+    applyDetected(detected.value)
   },
   { immediate: true },
 )
@@ -177,11 +189,10 @@ function loadEntry(entry: HistoryEntry) {
   input.value = entry.input
   remainingText.value = formatTime(entry.remaining)
   // 舊紀錄沒有隊伍：從時間軸帶入，不要留著上一份時間軸的隊伍造成誤會
-  if (entry.team?.length) setTeam(entry.team)
-  else {
-    team.value = detectTeam(entry.input)
-    teamAuto.value = team.value.length > 0
-  }
+  if (entry.team?.length) {
+    setTeam(entry.team)
+    teamPending.value = []
+  } else applyDetected(detectTeam(entry.input))
   drawerOpen.value = false
   showToast('已載入紀錄')
 }
@@ -322,7 +333,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
         </p>
       </section>
 
-      <TeamBar :team="team" :auto="teamAuto" @edit="teamPicker?.open()" />
+      <TeamBar :team="team" :pending="teamPending" :auto="teamAuto" @edit="teamPicker?.open()" />
 
       <div v-if="ocrState !== 'idle'" class="ocr-banner" role="status">
         <span class="ocr-banner-text">
@@ -413,7 +424,14 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
 
   <UpdatePrompt />
 
-  <TeamPicker ref="teamPicker" :team="team" :suggested="detectedTeam" @update:team="setTeam" />
+  <TeamPicker
+    ref="teamPicker"
+    :team="team"
+    :pending="teamPending"
+    :suggested="detected.team"
+    @update:team="setTeam"
+    @update:pending="setPending"
+  />
 
   <SettingsDialog
     ref="settingsDialog"

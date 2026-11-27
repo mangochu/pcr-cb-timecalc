@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { closeOnBackdrop } from '../lib/dialog'
+import type { PendingChoice } from '../lib/detectTeam'
 import {
   displayName,
   getUnit,
@@ -15,6 +16,8 @@ import UnitIcon from './UnitIcon.vue'
 
 /** 選了就直接改，不用再按確定 */
 const team = defineModel<TeamMember[]>('team', { required: true })
+/** 只寫名字、分不出版本的角色：在這裡選版本 */
+const pending = defineModel<PendingChoice[]>('pending', { required: true })
 /** 時間軸裡出現的角色，列在最上面方便加入 */
 const props = defineProps<{ suggested?: TeamMember[] }>()
 const suggestedUnits = computed(() =>
@@ -28,12 +31,15 @@ const query = ref('')
 // 角色清單跟遊戲的「位置」排序一樣，前排的在前面
 const sortedUnits = [...UNITS].sort((a, b) => a.range - b.range || a.id - b.id)
 const results = computed(() => searchUnits(query.value, sortedUnits))
-const full = computed(() => team.value.length >= TEAM_SIZE)
+// 待選版本的角色也佔一個位置
+const used = computed(() => team.value.length + pending.value.length)
+const full = computed(() => used.value >= TEAM_SIZE)
 const selected = computed(() => new Set(team.value.map((m) => m.id)))
-const slots = computed(() => {
-  const sorted = sortByPosition(team.value)
-  return [...Array<null>(TEAM_SIZE - sorted.length).fill(null), ...sorted]
-})
+const sorted = computed(() => sortByPosition(team.value))
+const empty = computed(() => Math.max(0, TEAM_SIZE - used.value))
+const pendingOptions = computed(() =>
+  pending.value.map((p) => ({ ...p, units: p.candidates.map(getUnit).filter((u): u is Unit => u !== undefined) })),
+)
 
 defineExpose({
   async open() {
@@ -47,7 +53,25 @@ defineExpose({
 
 function toggle(unit: Unit) {
   if (selected.value.has(unit.id)) remove(unit.id)
+  else if (resolvesPending(unit.id)) choose(unit.id)
   else if (!full.value) team.value = [...team.value, { id: unit.id }]
+}
+
+const resolvesPending = (id: number) => pending.value.some((p) => p.candidates.includes(id))
+
+/** 選定待選角色的版本（從版本列或清單選都算）：加進隊伍、拿掉待選 */
+function choose(id: number) {
+  pending.value = pending.value.filter((p) => !p.candidates.includes(id))
+  if (!selected.value.has(id)) team.value = [...team.value, { id }]
+}
+
+function dropPending(choice: PendingChoice) {
+  pending.value = pending.value.filter((p) => p !== choice)
+}
+
+function clearAll() {
+  team.value = []
+  pending.value = []
 }
 
 function remove(id: number) {
@@ -61,7 +85,7 @@ function toggleStar6(id: number) {
 /** 搜尋框按 Enter：選排第一的角色（名稱完全相符的會排第一），清空搜尋好打下一隻 */
 function pickFirst() {
   const first = results.value[0]
-  if (!first || (full.value && !selected.value.has(first.id))) return
+  if (!first || (full.value && !selected.value.has(first.id) && !resolvesPending(first.id))) return
   toggle(first)
   query.value = ''
 }
@@ -76,15 +100,25 @@ const nameOf = (id: number) => {
   <dialog ref="dialog" class="dialog wide team-dialog" aria-labelledby="team-title" @click="closeOnBackdrop">
     <div class="dialog-body">
       <div class="panel-head">
-        <h2 id="team-title">選擇隊伍（{{ team.length }}/{{ TEAM_SIZE }}）</h2>
+        <h2 id="team-title">選擇隊伍（{{ used }}/{{ TEAM_SIZE }}）</h2>
         <button type="button" class="ghost icon" aria-label="關閉" title="關閉" @click="dialog?.close()">✕</button>
       </div>
 
       <div class="team-current">
         <p class="settings-hint">依站位自動排列：左邊後排、右邊前排</p>
         <ul class="team-slots" aria-label="目前隊伍">
-          <template v-for="(m, i) in slots" :key="m?.id ?? `empty-${i}`">
-            <li v-if="m" class="team-slot">
+          <li v-for="i in empty" :key="`empty-${i}`" class="team-slot empty" aria-label="空位">
+            <span class="unit-icon placeholder">+</span>
+          </li>
+          <li v-for="p in pending" :key="`pending-${p.candidates.join()}`" class="team-slot pending">
+            <button type="button" class="team-slot-remove" :aria-label="`移除${p.name}`" title="移除" @click="dropPending(p)">
+              <span class="unit-icon placeholder">?</span>
+              <span class="team-slot-x" aria-hidden="true">✕</span>
+            </button>
+            <span class="team-slot-name">{{ p.name }}</span>
+          </li>
+          <template v-for="m in sorted" :key="m.id">
+            <li class="team-slot">
               <button type="button" class="team-slot-remove" :aria-label="`移除${nameOf(m.id)}`" title="移除" @click="remove(m.id)">
                 <UnitIcon :id="m.id" :star6="m.star6" />
                 <span class="team-slot-x" aria-hidden="true">✕</span>
@@ -101,12 +135,26 @@ const nameOf = (id: number) => {
                 6★
               </button>
             </li>
-            <li v-else class="team-slot empty" aria-label="空位">
-              <span class="unit-icon placeholder">+</span>
-            </li>
           </template>
         </ul>
       </div>
+
+      <section
+        v-for="p in pendingOptions"
+        :key="`choose-${p.candidates.join()}`"
+        class="team-suggested team-choose"
+        :aria-label="`選擇${p.name}的版本`"
+      >
+        <h3 class="settings-hint">時間軸只寫「{{ p.name }}」，選是哪個版本：</h3>
+        <ul class="unit-grid unit-row">
+          <li v-for="unit in p.units" :key="unit.id">
+            <button type="button" class="unit-option" :title="unit.tw ? `${unit.tw}（${unit.jp}）` : unit.jp" @click="choose(unit.id)">
+              <UnitIcon :id="unit.id" />
+              <span class="unit-option-name">{{ displayName(unit) }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
 
       <section v-if="suggestedUnits.length" class="team-suggested" aria-labelledby="team-suggested-title">
         <h3 id="team-suggested-title" class="settings-hint">時間軸裡的角色</h3>
@@ -116,7 +164,7 @@ const nameOf = (id: number) => {
               type="button"
               class="unit-option"
               :aria-pressed="selected.has(unit.id)"
-              :disabled="full && !selected.has(unit.id)"
+              :disabled="full && !selected.has(unit.id) && !resolvesPending(unit.id)"
               :title="unit.tw ? `${unit.tw}（${unit.jp}）` : unit.jp"
               @click="toggle(unit)"
             >
@@ -144,7 +192,7 @@ const nameOf = (id: number) => {
             type="button"
             class="unit-option"
             :aria-pressed="selected.has(unit.id)"
-            :disabled="full && !selected.has(unit.id)"
+            :disabled="full && !selected.has(unit.id) && !resolvesPending(unit.id)"
             :title="unit.tw ? `${unit.tw}（${unit.jp}）` : unit.jp"
             @click="toggle(unit)"
           >
@@ -156,7 +204,7 @@ const nameOf = (id: number) => {
       </ul>
 
       <div class="dialog-actions">
-        <button type="button" class="ghost" :disabled="!team.length" @click="team = []">清空隊伍</button>
+        <button type="button" class="ghost" :disabled="!used" @click="clearAll">清空隊伍</button>
         <button type="button" class="primary" @click="dialog?.close()">完成</button>
       </div>
     </div>

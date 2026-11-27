@@ -11,8 +11,19 @@ export interface Unit {
   tw?: string
   /** 站位值，越小站越前面 */
   range: number
+  /** 屬性 1～5，見 ELEMENTS；雙人角色的個別成員沒有 */
+  element?: number
   /** 有哪些星級的頭像 */
   icons: number[]
+}
+
+/** 屬性名稱和遊戲裡用的顏色，索引是屬性編號 */
+export const ELEMENTS: Record<number, { name: string; color: string }> = {
+  1: { name: '火', color: '#e65d49' },
+  2: { name: '水', color: '#1a78a7' },
+  3: { name: '風', color: '#628d2e' },
+  4: { name: '光', color: '#c7a004' },
+  5: { name: '闇', color: '#b86ada' },
 }
 
 /** 隊伍裡的一隻角色；star6 決定顯示哪一張頭像 */

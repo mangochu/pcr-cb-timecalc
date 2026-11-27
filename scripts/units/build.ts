@@ -49,7 +49,12 @@ export function nextRelease(rows: UnitRow[], now: Date): string | undefined {
  * - 以日服已開放的角色為準，台服有同 ID 而且已開放的就帶入台服譯名
  * - 同名的只留 ID 最小的（170101 是 105701 ジータ的另一個版本，資料一模一樣）
  */
-export function buildUnits(jpRows: UnitRow[], twRows: UnitRow[], now: Date): Omit<Unit, 'icons'>[] {
+export function buildUnits(
+  jpRows: UnitRow[],
+  twRows: UnitRow[],
+  now: Date,
+  elements: Map<number, number> = new Map(),
+): Omit<Unit, 'icons'>[] {
   const nowMs = now.getTime()
   const twNames = new Map(released(twRows, nowMs).map((r) => [r.unit_id, String(r.unit_name)]))
   const seen = new Set<string>()
@@ -59,12 +64,14 @@ export function buildUnits(jpRows: UnitRow[], twRows: UnitRow[], now: Date): Omi
     if (seen.has(jp)) continue
     seen.add(jp)
     const tw = twNames.get(r.unit_id)
+    const element = elements.get(r.unit_id)
     units.push({
       id: r.unit_id,
       jp,
       kana: String(r.kana),
       ...(tw ? { tw } : {}),
       range: Number(r.search_area_width),
+      ...(element ? { element } : {}),
     })
   }
   return units

@@ -142,3 +142,63 @@ export function readUnitRows(db: DatabaseSync, loc: Located): UnitRow[] {
   ].join(', ')
   return db.prepare(`select ${select} from "${loc.table}" order by unit_id`).all() as never
 }
+
+/** 屬性編號：1 火、2 水、3 風、4 光、5 闇（跟遊戲的屬性名稱表一致，產生時會核對） */
+export const ELEMENT_NAMES = ['火', '水', '風', '光', '闇'] as const
+
+/**
+ * 找出每隻角色的屬性：一張表有 unit_id 欄和屬性欄（1～5），屬性值跟指紋對上九成以上。
+ * 也核對屬性名稱表，確定 1～5 還是對應火水風光闇，不然直接丟錯。
+ */
+export function readElements(db: DatabaseSync, fp: Record<string, number>): Map<number, number> {
+  assertElementNames(db)
+  const ids = Object.keys(fp).map(Number)
+  const idSet = new Set(ids)
+  const tables = db
+    .prepare(`select name from sqlite_master where type = 'table'`)
+    .all()
+    .map((r) => String(r.name))
+
+  let best: { map: Map<number, number>; ratio: number } | null = null
+  for (const table of tables) {
+    const count = Number(db.prepare(`select count(*) as c from "${table}"`).get()?.c)
+    if (count < ids.length * MIN_MATCH_RATIO || count > ids.length * 20) continue
+    const rows = db.prepare(`select * from "${table}"`).all() as Row[]
+    const columns = Object.keys(rows[0] ?? {})
+    for (const idColumn of columns) {
+      const values = rows.map((r) => r[idColumn])
+      if (new Set(values).size !== values.length) continue
+      if (values.filter((v) => idSet.has(v as number)).length < ids.length * MIN_MATCH_RATIO) continue
+      for (const column of columns) {
+        if (column === idColumn || !rows.every((r) => Number.isInteger(r[column]) && (r[column] as number) >= 1 && (r[column] as number) <= 5)) continue
+        const map = new Map(rows.map((r) => [r[idColumn] as number, r[column] as number]))
+        const ratio = ids.filter((id) => map.get(id) === fp[id]).length / ids.length
+        if (!best || ratio > best.ratio) best = { map, ratio }
+      }
+    }
+  }
+  if (!best || best.ratio < MIN_MATCH_RATIO) {
+    throw new Error(`找不到屬性資料（最接近的只對上 ${((best?.ratio ?? 0) * 100).toFixed(1)}%）`)
+  }
+  console.log(`屬性：對上 ${(best.ratio * 100).toFixed(1)}%`)
+  return best.map
+}
+
+/** 屬性名稱表：5 列，編號 1～5 依序是火水風光闇 */
+function assertElementNames(db: DatabaseSync) {
+  const tables = db
+    .prepare(`select name from sqlite_master where type = 'table'`)
+    .all()
+    .map((r) => String(r.name))
+  for (const table of tables) {
+    if (Number(db.prepare(`select count(*) as c from "${table}"`).get()?.c) !== ELEMENT_NAMES.length) continue
+    const rows = db.prepare(`select * from "${table}"`).all() as Row[]
+    const columns = Object.keys(rows[0])
+    const nameColumn = columns.find((c) => rows.every((r) => ELEMENT_NAMES.includes(r[c] as never)))
+    if (!nameColumn) continue
+    const ok = columns.some((c) => rows.every((r) => r[c] === ELEMENT_NAMES.indexOf(r[nameColumn] as never) + 1))
+    if (ok) return
+    throw new Error('屬性名稱表的編號跟以前不一樣了（1～5 不再是火水風光闇），請檢查')
+  }
+  throw new Error('找不到屬性名稱表（火水風光闇）')
+}

@@ -34,6 +34,8 @@ export interface Unit {
   tw?: string
   /** 站位值（search_area_width），越小站越前面 */
   range: number
+  /** 屬性：1 火、2 水、3 風、4 光、5 闇；雙人角色的個別成員沒有 */
+  element?: number
   /** 已經下載好的頭像星級，空的代表上游還沒有圖 */
   icons: IconRarity[]
 }
