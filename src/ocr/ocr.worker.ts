@@ -54,7 +54,9 @@ async function handle({ id, tier, image }: OcrRequest) {
   try {
     const ocr = await getService(tier, id)
     post({ type: 'recognizing', id })
-    const result = await ocr.recognize(image)
+    // 每個框各自辨識（預設是同一列的框拼起來一起認，整列共用一個信心分數）：
+    // 截到旁邊的遊戲畫面時，雜訊會把同一列時間軸的分數拉低，整行被當成低信心丟掉
+    const result = await ocr.recognize(image, { strategy: 'per-box' })
     // 每段文字連同位置一起傳回去，畫面上才能畫框、讓使用者剔除不要的範圍
     const items = result.lines
       .flatMap((line) => line.map((r) => ({ text: r.text.trim(), box: r.box, confidence: r.confidence })))

@@ -10,7 +10,7 @@ export interface Box {
 export interface OcrItem {
   text: string
   box: Box
-  /** 0~1；同一行合併辨識時，整行共用同一個分數 */
+  /** 0~1，每個框各自的辨識信心 */
   confidence: number
 }
 
