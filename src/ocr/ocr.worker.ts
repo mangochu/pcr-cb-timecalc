@@ -21,7 +21,8 @@ function post(msg: OcrResponse) {
 
 // 模型檔很大，存進 Cache Storage，之後開頁面不用重新下載
 async function cachedFetch(url: string): Promise<ArrayBuffer> {
-  const cache = await caches.open(CACHE_NAME).catch(() => null)
+  // 非 https 的頁面（例如手機用區網 IP 連開發伺服器）沒有 Cache Storage，就不快取
+  const cache = typeof caches === 'undefined' ? null : await caches.open(CACHE_NAME).catch(() => null)
   const hit = await cache?.match(url)
   if (hit) return hit.arrayBuffer()
   const res = await fetch(url, { referrerPolicy: 'no-referrer' })

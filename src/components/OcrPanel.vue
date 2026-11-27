@@ -24,9 +24,16 @@ const { status, recognize } = useOcr()
 const tier = useStorage<ModelTier>('ocrTier', 'small')
 const normalize = useStorage('ocrNormalize', true)
 const autoApply = useStorage('ocrAutoApply', false)
-/** 剔除範圍套用到這次所有截圖；勾選沿用的話下次辨識也保留 */
-const regions = useStorage<Region[]>('ocrExcludeRegions', [])
-const rememberRegions = useStorage('ocrRememberRegions', true)
+/** 剔除範圍套用到這次所有截圖；預設換新截圖就清掉，勾選沿用才保留到下次 */
+const regions = useStorage<Region[]>('ocrKeptRegions', [])
+const rememberRegions = useStorage('ocrKeepRegions', false)
+// 舊版預設會沿用剔除範圍，清掉留在瀏覽器裡的舊設定，大家都從「不沿用」開始
+try {
+  localStorage.removeItem('pcr-cb-timecalc:ocrExcludeRegions')
+  localStorage.removeItem('pcr-cb-timecalc:ocrRememberRegions')
+} catch {
+  // 忽略（無痕模式等）
+}
 const shots = ref<Shot[]>([])
 /** 觸控裝置上，開啟後在圖上拖曳才是框選（平常拖曳是捲動） */
 const drawMode = ref(false)

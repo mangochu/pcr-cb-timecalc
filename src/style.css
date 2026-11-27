@@ -739,6 +739,8 @@ kbd {
   display: grid;
   gap: 8px;
   align-content: start;
+  /* 每張預覽都保持完整高度，太長就捲動；不然長截圖會被裁掉、框對不上 */
+  grid-auto-rows: max-content;
   max-height: 420px;
   overflow: auto;
 }
@@ -1354,9 +1356,28 @@ textarea,
   animation: hint-pulse 1.8s ease-out infinite;
 }
 
+/* 分段按鈕只有外側是圓角，光暈改畫在一層四角都圓的 ::after 上，才不會一邊圓一邊直角 */
+.segmented button.hint-pulse {
+  animation: none;
+}
+
+.segmented button.hint-pulse::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 8px;
+  pointer-events: none;
+  animation: hint-pulse 1.8s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hint-pulse {
+  .hint-pulse,
+  .segmented button.hint-pulse::after {
     animation: none;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .segmented button.hint-pulse {
+    box-shadow: none;
   }
 }

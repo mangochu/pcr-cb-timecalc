@@ -25,7 +25,7 @@ export function isUsable(item: Pick<OcrItem, 'text' | 'confidence'>): boolean {
   return item.confidence >= MIN_CONFIDENCE && /[\p{L}\p{N}]/u.test(item.text)
 }
 
-/** 剔除範圍，用 0~1 的比例記錄，換一張尺寸不同的截圖也能沿用 */
+/** 剔除範圍，用 0~1 的比例記錄，一次放多張尺寸不同的截圖也能套用 */
 export interface Region {
   x: number
   y: number
