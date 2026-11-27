@@ -9,6 +9,8 @@ const props = defineProps<{
   items: OcrItem[]
   regions: Region[]
   excluded: ReadonlySet<number>
+  /** 觸控時要開啟框選才會用拖曳畫範圍，不然拖曳是捲動畫面；滑鼠一律可以拖曳 */
+  drawMode: boolean
 }>()
 
 const emit = defineEmits<{
@@ -19,8 +21,8 @@ const emit = defineEmits<{
 
 const svg = ref<SVGSVGElement>()
 /** 拖曳中：起點和目前位置（0~1 比例） */
-const drag = ref<{ ax: number; ay: number; bx: number; by: number; moved: boolean } | null>(null)
-const draft = computed(() => (drag.value?.moved ? regionFromPoints(drag.value.ax, drag.value.ay, drag.value.bx, drag.value.by) : null))
+const drag = ref<{ ax: number; ay: number; bx: number; by: number; moved: boolean; draw: boolean } | null>(null)
+const draft = computed(() => (drag.value?.moved && drag.value.draw ? regionFromPoints(drag.value.ax, drag.value.ay, drag.value.bx, drag.value.by) : null))
 
 /** 移動超過這麼多螢幕像素才算拖曳，不然算點擊 */
 const DRAG_THRESHOLD = 6
@@ -32,9 +34,10 @@ function toRatio(e: PointerEvent) {
 
 function onDown(e: PointerEvent) {
   if (e.button !== 0) return
-  svg.value?.setPointerCapture(e.pointerId)
+  const draw = e.pointerType === 'mouse' || props.drawMode
+  if (draw) svg.value?.setPointerCapture(e.pointerId)
   const p = toRatio(e)
-  drag.value = { ax: p.x, ay: p.y, bx: p.x, by: p.y, moved: false }
+  drag.value = { ax: p.x, ay: p.y, bx: p.x, by: p.y, moved: false, draw }
 }
 
 function onMove(e: PointerEvent) {
@@ -52,6 +55,7 @@ function onUp() {
   drag.value = null
   if (!d) return
   if (d.moved) {
+    if (!d.draw) return
     const r = regionFromPoints(d.ax, d.ay, d.bx, d.by)
     if (r.w > 0 && r.h > 0) emit('addRegion', r)
     return
@@ -70,7 +74,7 @@ function onUp() {
 </script>
 
 <template>
-  <div class="ocr-preview">
+  <div class="ocr-preview" :class="{ drawing: drawMode }">
     <img :src="src" alt="上傳的截圖" draggable="false" />
     <svg
       v-if="width && height"

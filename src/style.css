@@ -764,7 +764,6 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 
@@ -787,8 +786,16 @@ kbd {
   width: 100%;
   height: 100%;
   cursor: crosshair;
-  /* 在圖上拖曳是框選範圍，不是捲動 */
+}
+
+/* 開啟框選時，在圖上拖曳是畫範圍，不是捲動 */
+.ocr-preview.drawing svg {
   touch-action: none;
+}
+
+.ocr-preview.drawing {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
 }
 
 .ocr-preview .box {

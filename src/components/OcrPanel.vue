@@ -28,6 +28,8 @@ const autoApply = useStorage('ocrAutoApply', false)
 const regions = useStorage<Region[]>('ocrExcludeRegions', [])
 const rememberRegions = useStorage('ocrRememberRegions', true)
 const shots = ref<Shot[]>([])
+/** 觸控裝置上，開啟後在圖上拖曳才是框選（平常拖曳是捲動） */
+const drawMode = ref(false)
 const editedText = ref<string | null>(null)
 /** 最後一次套用到完整時間軸的內容，跟目前結果不同就代表還沒套用 */
 const appliedText = ref<string | null>(null)
@@ -211,13 +213,18 @@ onBeforeUnmount(() => {
       <div v-if="shots.length" class="ocr-result">
         <div class="ocr-shots">
           <div v-if="hasItems" class="exclude-bar">
-            <p class="muted">點文字框可以剔除／恢復；在圖上拖曳可以框掉一整塊不要的範圍，點紅色範圍的空白處可以取消。</p>
+            <p class="muted">
+              點文字框可以剔除／恢復（紅色是已剔除）。不要的框太多時，按「框選範圍」後在圖上拖曳，一次框掉一整塊；點紅色範圍的空白處可以取消。
+            </p>
             <span class="exclude-actions">
+              <button type="button" :class="drawMode ? 'primary' : 'ghost'" :aria-pressed="drawMode" @click="drawMode = !drawMode">
+                {{ drawMode ? '框選中（點此結束）' : '框選範圍' }}
+              </button>
+              <button type="button" class="ghost" :disabled="!hasExclusions" @click="clearExclusions">全部恢復</button>
               <label class="checkbox">
                 <input v-model="rememberRegions" type="checkbox" />
                 之後的截圖沿用剔除範圍
               </label>
-              <button type="button" class="ghost" :disabled="!hasExclusions" @click="clearExclusions">全部恢復</button>
             </span>
           </div>
           <div class="thumbs">
@@ -230,6 +237,7 @@ onBeforeUnmount(() => {
               :items="shot.items"
               :regions="regions"
               :excluded="excludedSets[i]"
+              :draw-mode="drawMode"
               @toggle="toggle(shot, $event)"
               @add-region="regions.push($event)"
               @remove-region="regions.splice($event, 1)"

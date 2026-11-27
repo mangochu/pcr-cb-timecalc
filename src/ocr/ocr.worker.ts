@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { PaddleOcrService, V6_MEDIUM_MODEL, V6_SMALL_MODEL, V6_TINY_MODEL, type ModelUrls } from 'ppu-paddle-ocr/web'
 import type { ModelTier, OcrRequest, OcrResponse } from './protocol'
+import { hasContent } from '../lib/ocrRegions'
 
 // PP-OCRv6：單一模型同時涵蓋繁中、簡中、日文、英文
 const MODELS: Record<ModelTier, ModelUrls> = {
@@ -54,7 +55,9 @@ async function handle({ id, tier, image }: OcrRequest) {
     post({ type: 'recognizing', id })
     const result = await ocr.recognize(image)
     // 每段文字連同位置一起傳回去，畫面上才能畫框、讓使用者剔除不要的範圍
-    const items = result.lines.flatMap((line, i) => line.map((r) => ({ text: r.text, box: r.box, line: i })))
+    const items = result.lines
+      .flatMap((line, i) => line.map((r) => ({ text: r.text.trim(), box: r.box, line: i, confidence: r.confidence })))
+      .filter((item) => hasContent(item.text))
     post({ type: 'result', id, text: result.text, items, confidence: result.confidence })
   } catch (err) {
     post({ type: 'error', id, message: err instanceof Error ? err.message : String(err) })
