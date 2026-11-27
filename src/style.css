@@ -1548,6 +1548,26 @@ textarea,
   line-height: 1.25;
 }
 
+.team-bar-hint.auto {
+  color: var(--accent);
+}
+
+.team-suggested {
+  display: grid;
+  gap: 4px;
+}
+
+.team-suggested h3 {
+  margin: 0;
+  font-weight: normal;
+}
+
+/* 時間軸裡的角色：一列就好，不用捲動框 */
+.unit-grid.unit-row {
+  max-height: none;
+  overflow: visible;
+}
+
 .team-current {
   display: grid;
   justify-items: center;
@@ -1636,7 +1656,7 @@ textarea,
     padding: 6px 12px;
   }
 
-  .team-bar .team-bar-hint,
+  .team-bar .team-bar-hint:not(.auto),
   .team-bar .team-slot-name {
     display: none;
   }

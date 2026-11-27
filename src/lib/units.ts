@@ -55,8 +55,12 @@ export function normalize(text: string): string {
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
-    .replace(/[\s・･]/g, '')
+    .replace(/[\s・･‧]/g, '')
+    .replace(/[眞]/g, (c) => VARIANT_CHARS[c])
 }
+
+/** 時間軸常見的異體字（輸入法或 OCR 打出來的），統一成角色名用的字 */
+const VARIANT_CHARS: Record<string, string> = { 眞: '真' }
 
 /** 名稱（日文、台服譯名、簡稱）和假名分開：同一隻角色的各種版本假名都一樣（ネネカ、ネネカ（ニューイヤー）都是ねねか） */
 const SEARCH_KEYS = new Map(

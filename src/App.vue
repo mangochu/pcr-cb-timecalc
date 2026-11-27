@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useStorage } from './composables/useStorage'
 import { defaultTitle, useHistory, type HistoryEntry } from './composables/useHistory'
 import { convertTimeline, formatTime, parseTime, FULL_TIME } from './lib/timeline'
@@ -15,6 +15,7 @@ import UpdatePrompt from './components/UpdatePrompt.vue'
 import TeamBar from './components/TeamBar.vue'
 import TeamPicker from './components/TeamPicker.vue'
 import type { TeamMember } from './lib/units'
+import { detectTeam } from './lib/detectTeam'
 import { useSettings } from './composables/useSettings'
 import type { OcrPanelState } from './ocr/protocol'
 
@@ -29,7 +30,30 @@ const SLIDER_TICKS = [1, 30, 60, 90]
 const remainingText = useStorage('remaining', '1:30')
 const input = useStorage('draft', '')
 const team = useStorage<TeamMember[]>('team', [])
+/** 目前的隊伍是從時間軸自動帶入的（還沒手動改過），隊伍列會標示出來 */
+const teamAuto = useStorage('teamAuto', false)
 const teamPicker = ref<InstanceType<typeof TeamPicker>>()
+
+// 時間軸裡出現的角色
+const detectedTeam = computed(() => detectTeam(input.value))
+
+function setTeam(next: TeamMember[]) {
+  team.value = next
+  teamAuto.value = false
+}
+
+// 隊伍是空的，而且時間軸裡出現的角色變了（貼上、辨識、載入新的時間軸）就自動帶入。
+// 只看「出現的角色有沒有變」，所以手動清空隊伍後不會馬上又被填回去；
+// 已經有隊伍就不動，改在選角視窗裡列出來讓使用者自己加
+watch(
+  () => detectedTeam.value.map((m) => m.id).join(),
+  () => {
+    if (team.value.length || !detectedTeam.value.length) return
+    team.value = detectedTeam.value
+    teamAuto.value = true
+  },
+  { immediate: true },
+)
 const { theme, fontSize, colorTime, colorOps } = useSettings()
 const settingsDialog = ref<InstanceType<typeof SettingsDialog>>()
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
@@ -152,8 +176,12 @@ function onImport(items: SharedEntry[]) {
 function loadEntry(entry: HistoryEntry) {
   input.value = entry.input
   remainingText.value = formatTime(entry.remaining)
-  // 舊紀錄沒有隊伍：清空，不要留著上一份時間軸的隊伍造成誤會
-  team.value = entry.team ?? []
+  // 舊紀錄沒有隊伍：從時間軸帶入，不要留著上一份時間軸的隊伍造成誤會
+  if (entry.team?.length) setTeam(entry.team)
+  else {
+    team.value = detectTeam(entry.input)
+    teamAuto.value = team.value.length > 0
+  }
   drawerOpen.value = false
   showToast('已載入紀錄')
 }
@@ -294,7 +322,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
         </p>
       </section>
 
-      <TeamBar :team="team" @edit="teamPicker?.open()" />
+      <TeamBar :team="team" :auto="teamAuto" @edit="teamPicker?.open()" />
 
       <div v-if="ocrState !== 'idle'" class="ocr-banner" role="status">
         <span class="ocr-banner-text">
@@ -385,7 +413,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
 
   <UpdatePrompt />
 
-  <TeamPicker ref="teamPicker" v-model:team="team" />
+  <TeamPicker ref="teamPicker" :team="team" :suggested="detectedTeam" @update:team="setTeam" />
 
   <SettingsDialog
     ref="settingsDialog"

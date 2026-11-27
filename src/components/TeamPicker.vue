@@ -15,6 +15,11 @@ import UnitIcon from './UnitIcon.vue'
 
 /** 選了就直接改，不用再按確定 */
 const team = defineModel<TeamMember[]>('team', { required: true })
+/** 時間軸裡出現的角色，列在最上面方便加入 */
+const props = defineProps<{ suggested?: TeamMember[] }>()
+const suggestedUnits = computed(() =>
+  (props.suggested ?? []).map((m) => getUnit(m.id)).filter((u): u is Unit => u !== undefined),
+)
 
 const dialog = ref<HTMLDialogElement>()
 const searchInput = ref<HTMLInputElement>()
@@ -102,6 +107,25 @@ const nameOf = (id: number) => {
           </template>
         </ul>
       </div>
+
+      <section v-if="suggestedUnits.length" class="team-suggested" aria-labelledby="team-suggested-title">
+        <h3 id="team-suggested-title" class="settings-hint">時間軸裡的角色</h3>
+        <ul class="unit-grid unit-row">
+          <li v-for="unit in suggestedUnits" :key="unit.id">
+            <button
+              type="button"
+              class="unit-option"
+              :aria-pressed="selected.has(unit.id)"
+              :disabled="full && !selected.has(unit.id)"
+              :title="unit.tw ? `${unit.tw}（${unit.jp}）` : unit.jp"
+              @click="toggle(unit)"
+            >
+              <UnitIcon :id="unit.id" />
+              <span class="unit-option-name">{{ displayName(unit) }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
 
       <input
         ref="searchInput"
