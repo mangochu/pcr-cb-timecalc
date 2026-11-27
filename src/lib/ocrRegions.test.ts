@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildText, excludedIndexes, hasContent, inRegions, regionFromPoints, type OcrItem } from './ocrRegions'
+import { buildText, excludedIndexes, inRegions, isUsable, regionFromPoints, type OcrItem } from './ocrRegions'
 
 const item = (text: string, line: number, x: number, y: number, confidence = 0.95): OcrItem => ({
   text,
@@ -26,12 +26,17 @@ describe('regionFromPoints', () => {
   })
 })
 
-describe('hasContent', () => {
+describe('isUsable', () => {
   it('只有符號或空白的框算雜訊', () => {
-    expect(hasContent('')).toBe(false)
-    expect(hasContent(' ・ - ')).toBe(false)
-    expect(hasContent('>可蘿')).toBe(true)
-    expect(hasContent('0:01')).toBe(true)
+    expect(isUsable({ text: '', confidence: 0.99 })).toBe(false)
+    expect(isUsable({ text: ' ・ - ', confidence: 0.99 })).toBe(false)
+    expect(isUsable({ text: '>可蘿', confidence: 0.99 })).toBe(true)
+    expect(isUsable({ text: '0:01', confidence: 0.99 })).toBe(true)
+  })
+
+  it('信心低於門檻的不顯示', () => {
+    expect(isUsable({ text: 'Ty', confidence: 0.55 })).toBe(false)
+    expect(isUsable({ text: 'Ty', confidence: 0.6 })).toBe(true)
   })
 })
 
@@ -58,12 +63,6 @@ describe('excludedIndexes / buildText', () => {
   it('手動點選會反轉：範圍外的被剔除、範圍內的被保留', () => {
     const ex = excludedIndexes(items, 100, 100, right, new Set([2, 3]))
     expect(buildText(items, ex)).toBe('1:20 ユイ\n431229')
-  })
-
-  it('信心太低的預設剔除，點過可以救回來', () => {
-    const noisy = [...items, item('Ty', 3, 80, 80, 0.55)]
-    expect(excludedIndexes(noisy, 100, 100, [], new Set()).has(4)).toBe(true)
-    expect(excludedIndexes(noisy, 100, 100, [], new Set([4])).has(4)).toBe(false)
   })
 
   it('沒有剔除時同一行用空白接起來', () => {

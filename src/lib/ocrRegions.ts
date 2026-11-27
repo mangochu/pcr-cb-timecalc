@@ -15,12 +15,15 @@ export interface OcrItem {
   confidence: number
 }
 
-/** 信心低於這個值的文字預設剔除（多半是背景圖案被誤認），點一下可以救回來 */
-export const LOW_CONFIDENCE = 0.6
+/** 信心低於這個值的文字直接丟掉，不顯示框也不放進結果（多半是背景圖案被誤認） */
+export const MIN_CONFIDENCE = 0.6
 
-/** 至少有一個字母、數字或漢字／假名；只有符號或空白的框（背景雜訊）直接丟掉 */
-export function hasContent(text: string): boolean {
-  return /[\p{L}\p{N}]/u.test(text)
+/**
+ * 值得顯示的文字框：信心夠高，而且至少有一個字母、數字或漢字／假名
+ * （只有符號或空白的框是背景雜訊）
+ */
+export function isUsable(item: Pick<OcrItem, 'text' | 'confidence'>): boolean {
+  return item.confidence >= MIN_CONFIDENCE && /[\p{L}\p{N}]/u.test(item.text)
 }
 
 /** 剔除範圍，用 0~1 的比例記錄，換一張尺寸不同的截圖也能沿用 */
@@ -50,8 +53,8 @@ export function inRegions(box: Box, width: number, height: number, regions: Regi
 }
 
 /**
- * 算出哪些文字被剔除：在剔除範圍內、或信心太低的會被剔除，
- * 另外手動點過的（toggled）會反過來，被剔除的可以點回來保留。
+ * 算出哪些文字被剔除：在剔除範圍內的會被剔除，
+ * 另外手動點過的（toggled）會反過來，範圍內的可以點回來保留。
  */
 export function excludedIndexes(
   items: OcrItem[],
@@ -62,8 +65,7 @@ export function excludedIndexes(
 ): Set<number> {
   const out = new Set<number>()
   items.forEach((item, i) => {
-    const auto = item.confidence < LOW_CONFIDENCE || inRegions(item.box, width, height, regions)
-    if (auto !== toggled.has(i)) out.add(i)
+    if (inRegions(item.box, width, height, regions) !== toggled.has(i)) out.add(i)
   })
   return out
 }
