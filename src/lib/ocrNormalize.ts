@@ -21,9 +21,9 @@ const TIME_RE = /^(\s*)([0-9OoIl|])\s*[:;：；.．]\s*([0-9OoIl|]{2})(?![0-9])/
 const COMPACT_TIME_RE = /^(\s*)([01])([0-5]\d)(?![0-9萬万億亿%.])/
 // 時間區間 "0:18 -17"、"0:18～0:17"，整理成 "0:18-17"
 const TIME_RANGE_RE = /^(\s*\d{1,2}:\d{2})[ \t]*[-~～][ \t]*(\d{1,2}:\d{2}|\d{2})(?!\d)/
-// auto on/off：容許 OCR 把 Auto 認錯（"Auío"、"Aulo"、"Aut0"），
+// auto on/off：容許 OCR 把 Auto 認錯（"Auío"、"Aulo"、"Aut0"、多認出一個 r 的 "Aurto"），
 // 以及中間被認成句點或黏在一起（"Auto.on"、"autoon"）
-const AUTO_RE = /([Aa])[uUüvV][tTlLíìiI1|f][oO0öó][ \t.。．·・,，]*([oO0][nN]|[oO0][fF]{2})(?![A-Za-z])/g
+const AUTO_RE = /([Aa])[uUüvV][rR]?[tTlLíìiI1|f][oO0öó][ \t.。．·・,，]*([oO0][nN]|[oO0][fF]{2})(?![A-Za-z])/g
 // 行中間當分隔用的箭頭，前後統一一個空格；行首的接續箭頭不動
 const MID_ARROW_RE = /(?<=\S)[ \t]*([→⇒➡])[ \t]*(?=\S)/g
 // 也是一般文字的橫線字元，緊貼著文字時當成名字或說明的一部分（例如名字結尾是「一」）

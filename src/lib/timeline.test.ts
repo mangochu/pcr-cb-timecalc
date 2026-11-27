@@ -259,6 +259,7 @@ describe('auto misreads', () => {
     expect(normalizeOcrText('0:55 章魚 → OXXOOAulo on → 聖克 → OOOOO')).toBe('0:55 章魚 → OXXOO Auto on → 聖克 → OOOOO')
     expect(normalizeOcrText('0:08 作碧 → OXOOO Aut0 0n')).toBe('0:08 作碧 → OXOOO Auto on')
     expect(normalizeOcrText('0:34 涅妃 → XXXXXautoOFF')).toBe('0:34 涅妃 → XXXXX auto off')
+    expect(normalizeOcrText('1:10 霸黑 → OOOOX Aurto on')).toBe('1:10 霸黑 → OOOOX Auto on')
   })
 
   it('leaves similar words alone', () => {

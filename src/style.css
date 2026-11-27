@@ -837,6 +837,34 @@ kbd {
   min-height: 320px;
 }
 
+.ocr-text .actions {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.ocr-text .pending-hint {
+  white-space: nowrap;
+}
+
+/* 手機上一列放不下「尚未套用」和兩個按鈕：提示自己一行靠右，按鈕平分寬度 */
+@media (max-width: 760px) {
+  .ocr-text .actions {
+    justify-self: stretch;
+  }
+
+  .ocr-text .pending-hint {
+    flex-basis: 100%;
+    text-align: right;
+  }
+
+  .ocr-text .actions button {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+  }
+}
+
 .warning {
   justify-self: stretch;
   border: 1px solid var(--warn-border);
