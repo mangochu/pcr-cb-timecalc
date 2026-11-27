@@ -23,6 +23,21 @@ const FONT_SIZES: { value: FontSize; label: string }[] = [
 const dialog = ref<HTMLDialogElement>()
 defineExpose({ open: () => dialog.value?.showModal() })
 const changelog = ref<InstanceType<typeof ChangelogDialog>>()
+
+const REPO_URL = 'https://github.com/mangochu/pcr-cb-timecalc'
+const version = __APP_VERSION__
+/** 只有乾淨的 commit 才連到 GitHub（-dirty、dev 是本機建置，GitHub 上沒有） */
+const commitUrl = /^[0-9a-f]+$/.test(version) ? `${REPO_URL}/commit/${version}` : null
+// 固定用台灣時間顯示，大家回報時看到的時間才一致
+const buildTime = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+}).format(new Date(__BUILD_TIME__))
 </script>
 
 <template>
@@ -78,7 +93,7 @@ const changelog = ref<InstanceType<typeof ChangelogDialog>>()
 
       <div class="settings-footer">
         <button type="button" class="ghost" @click="changelog?.open()">功能更新紀錄</button>
-        <a class="link-button" href="https://github.com/mangochu/pcr-cb-timecalc" target="_blank" rel="noopener noreferrer">
+        <a class="link-button" :href="REPO_URL" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path
               fill="currentColor"
@@ -88,6 +103,12 @@ const changelog = ref<InstanceType<typeof ChangelogDialog>>()
           GitHub
         </a>
       </div>
+      <p class="settings-version">
+        版本
+        <a v-if="commitUrl" :href="commitUrl" target="_blank" rel="noopener noreferrer">{{ version }}</a>
+        <span v-else>{{ version }}</span>
+        · 更新於 {{ buildTime }}
+      </p>
     </div>
     <!-- 疊在設定上面開，關掉後回到設定 -->
     <ChangelogDialog ref="changelog" />

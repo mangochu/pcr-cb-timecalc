@@ -1,10 +1,27 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
+import { execSync } from 'node:child_process'
+
+/** 建置時的 commit 短碼；有沒 commit 的改動就加上 -dirty，不在 git 裡就是 dev */
+function gitVersion(): string {
+  try {
+    const hash = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
+    const dirty = execSync('git status --porcelain', { encoding: 'utf8' }).trim() !== ''
+    return dirty ? `${hash}-dirty` : hash
+  } catch {
+    return 'dev'
+  }
+}
 
 export default defineConfig({
   // GitHub Pages 專案頁面的子路徑：https://mangochu.github.io/pcr-cb-timecalc/
   base: '/pcr-cb-timecalc/',
+  // 版本資訊顯示在設定最下面，回報問題時好確認是哪一版
+  define: {
+    __APP_VERSION__: JSON.stringify(gitVersion()),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     vue(),
     // Service worker：部署新版後，開著的頁面會跳出「有新版本」提示，讓使用者自己按更新

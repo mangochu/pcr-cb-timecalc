@@ -1325,6 +1325,18 @@ textarea,
   border-top: 1px solid var(--border);
 }
 
+.settings-version {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.settings-version a {
+  color: inherit;
+  font-family: var(--mono);
+}
+
 /* 長得跟 ghost 按鈕一樣的外部連結 */
 .link-button {
   display: inline-flex;
