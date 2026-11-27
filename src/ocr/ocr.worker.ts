@@ -56,7 +56,7 @@ async function handle({ id, tier, image }: OcrRequest) {
     const result = await ocr.recognize(image)
     // 每段文字連同位置一起傳回去，畫面上才能畫框、讓使用者剔除不要的範圍
     const items = result.lines
-      .flatMap((line, i) => line.map((r) => ({ text: r.text.trim(), box: r.box, line: i, confidence: r.confidence })))
+      .flatMap((line) => line.map((r) => ({ text: r.text.trim(), box: r.box, confidence: r.confidence })))
       .filter(isUsable)
     post({ type: 'result', id, text: result.text, items, confidence: result.confidence })
   } catch (err) {

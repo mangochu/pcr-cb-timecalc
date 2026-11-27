@@ -6,11 +6,10 @@ export interface Box {
   height: number
 }
 
-/** 辨識到的一段文字；line 是它屬於第幾行（辨識模型分好的） */
+/** 辨識到的一段文字和它在原圖上的位置 */
 export interface OcrItem {
   text: string
   box: Box
-  line: number
   /** 0~1；同一行合併辨識時，整行共用同一個分數 */
   confidence: number
 }
@@ -70,18 +69,40 @@ export function excludedIndexes(
   return out
 }
 
-/** 依原本的行把沒被剔除的文字接回去，整行都被剔除就不留空行 */
+/**
+ * 只用沒被剔除的文字框重新分行，再接成文字。
+ * 不沿用辨識模型分好的行：背景雜訊的框常常很高，會把上下兩行黏成同一行，
+ * 剔除雜訊之後要重新分才會正確。
+ * 依垂直中心由上往下排，跟目前這行的中心差不到字高一半就算同一行，同一行由左到右接起來。
+ */
 export function buildText(items: OcrItem[], excluded: ReadonlySet<number>): string {
-  const lines = new Map<number, string[]>()
-  items.forEach((item, i) => {
-    if (excluded.has(i)) return
-    const parts = lines.get(item.line) ?? []
-    parts.push(item.text)
-    lines.set(item.line, parts)
-  })
-  return [...lines.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([, parts]) => parts.join(' '))
+  const kept = items
+    .filter((_, i) => !excluded.has(i))
+    .map((item) => ({ item, cy: item.box.y + item.box.height / 2 }))
+    .sort((a, b) => a.cy - b.cy)
+
+  const lines: { cy: number; height: number; parts: typeof kept }[] = []
+  for (const k of kept) {
+    const line = lines.at(-1)
+    const tolerance = Math.min(k.item.box.height, line?.height ?? Infinity) / 2
+    if (line && Math.abs(k.cy - line.cy) <= tolerance) {
+      line.parts.push(k)
+      // 用平均值當這行的中心和字高，避免一路往下飄
+      const n = line.parts.length
+      line.cy += (k.cy - line.cy) / n
+      line.height += (k.item.box.height - line.height) / n
+    } else {
+      lines.push({ cy: k.cy, height: k.item.box.height, parts: [k] })
+    }
+  }
+
+  return lines
+    .map((line) =>
+      line.parts
+        .sort((a, b) => a.item.box.x - b.item.box.x)
+        .map((p) => p.item.text)
+        .join(' '),
+    )
     .filter((line) => line.trim() !== '')
     .join('\n')
 }
