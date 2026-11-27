@@ -19,7 +19,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { formatRatios, locateUnitTable, readUnitRows } from './locate.ts'
-import { buildUnits, stringifyUnitsFile } from './build.ts'
+import { buildUnits, nextRelease, stringifyUnitsFile } from './build.ts'
 import {
   ALIASES_PATH,
   CACHE_DIR,
@@ -154,7 +154,9 @@ async function main() {
   // 上次有角色還沒有頭像（上游晚一點才放圖），版本沒變也要再跑一次
   const incomplete = previous?.units.some((u) => !u.icons.includes(3)) ?? false
   const sameVersion = previous?.versions.jp === versions.jp && previous?.versions.tw === versions.tw
-  if (sameVersion && !incomplete && !args.force) {
+  // 資料庫裡有還沒開放的角色，開放時間到了也要重新產生
+  const releaseDue = previous?.nextRelease !== undefined && Date.parse(previous.nextRelease) <= Date.now()
+  if (sameVersion && !incomplete && !releaseDue && !args.force) {
     console.log(`master.db 沒有更新（日服 ${versions.jp}、台服 ${versions.tw}），不用重新產生`)
     setOutput('changed', 'false')
     return
@@ -165,7 +167,9 @@ async function main() {
 
   const jpRows = loadRows('jp', args['jp-db'] ?? (await downloadDb('jp', versions.jp)), fp.jp)
   const twRows = loadRows('tw', args['tw-db'] ?? (await downloadDb('tw', versions.tw)), fp.tw)
-  const built = buildUnits(jpRows, twRows, new Date())
+  const now = new Date()
+  const built = buildUnits(jpRows, twRows, now)
+  const next = [nextRelease(jpRows, now), nextRelease(twRows, now)].filter((t) => t !== undefined).sort()[0]
 
   if (previous && built.length < previous.units.length * (1 - MAX_SHRINK)) {
     throw new Error(`角色數從 ${previous.units.length} 變成 ${built.length}，可能比對錯了，不寫入`)
@@ -173,7 +177,7 @@ async function main() {
 
   const units = await fillIcons(built)
   const before = stringifyUnitsFile(previous ?? { versions: {}, units: [] })
-  const after = stringifyUnitsFile({ versions, units })
+  const after = stringifyUnitsFile({ versions, nextRelease: next, units })
   mkdirSync(join(UNITS_PATH, '..'), { recursive: true })
   writeFileSync(UNITS_PATH, after)
   setOutput('changed', String(before !== after))
@@ -187,6 +191,24 @@ async function main() {
   }
   const noIcon = units.filter((u) => !u.icons.includes(3))
   if (noIcon.length) console.log(`\n還沒有頭像：${noIcon.map((u) => `${u.id} ${u.jp}`).join('、')}`)
+
+  // GitHub Actions 的執行摘要頁面，不用翻 log 就看得到結果
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const list = (us: Unit[]) => us.map((u) => `- ${u.id} ${u.jp}`).join('\n')
+    const added = units.filter((u) => !previous?.units.some((p) => p.id === u.id))
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      [
+        `## 角色資料：日服 ${versions.jp}、台服 ${versions.tw}`,
+        `共 ${units.length} 隻角色${before === after ? '，沒有變動' : ''}`,
+        added.length ? `### 新角色\n${list(added)}` : '',
+        noChinese.length ? `### 沒有中文名（可在 src/data/unitAliases.json 補上）\n${list(noChinese)}` : '',
+        noIcon.length ? `### 還沒有頭像\n${list(noIcon)}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n') + '\n',
+    )
+  }
 }
 
 main().catch((err) => {

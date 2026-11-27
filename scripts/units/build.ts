@@ -25,12 +25,23 @@ export function parseDbTime(value: unknown): number | null {
  * 站位值是 0 的是劇情、活動專用的版本（例如 119401 ペコリーヌ），不能編隊，也沒有頭像
  */
 function released(rows: UnitRow[], now: number): UnitRow[] {
-  return rows.filter(
-    (r) =>
-      r.unit_id < MAX_PLAYABLE_ID &&
-      Number(r.search_area_width) > 0 &&
-      (parseDbTime(r.start_time) ?? Infinity) <= now,
-  )
+  return playable(rows).filter((r) => (parseDbTime(r.start_time) ?? Infinity) <= now)
+}
+
+function playable(rows: UnitRow[]): UnitRow[] {
+  return rows.filter((r) => r.unit_id < MAX_PLAYABLE_ID && Number(r.search_area_width) > 0)
+}
+
+/**
+ * 最近一個「已經在資料庫裡、但還沒開放」的角色開放時間（ISO 字串），沒有就是 undefined。
+ * 遊戲常在角色開放前就先更新資料庫，之後版本不一定會再變，
+ * 所以要記下這個時間，時間到了就算版本沒變也要重新產生。
+ */
+export function nextRelease(rows: UnitRow[], now: Date): string | undefined {
+  const times = playable(rows)
+    .map((r) => parseDbTime(r.start_time))
+    .filter((t): t is number => t !== null && t > now.getTime())
+  return times.length ? new Date(Math.min(...times)).toISOString() : undefined
 }
 
 /**
@@ -60,7 +71,8 @@ export function buildUnits(jpRows: UnitRow[], twRows: UnitRow[], now: Date): Omi
 }
 
 /** 一隻角色一行，git diff 才看得出是哪隻角色變了 */
-export function stringifyUnitsFile(file: { versions: object; units: Unit[] }): string {
+export function stringifyUnitsFile(file: { versions: object; nextRelease?: string; units: Unit[] }): string {
   const lines = file.units.map((u) => `    ${JSON.stringify(u)}`)
-  return `{\n  "versions": ${JSON.stringify(file.versions)},\n  "units": [\n${lines.join(',\n')}\n  ]\n}\n`
+  const next = file.nextRelease ? `  "nextRelease": ${JSON.stringify(file.nextRelease)},\n` : ''
+  return `{\n  "versions": ${JSON.stringify(file.versions)},\n${next}  "units": [\n${lines.join(',\n')}\n  ]\n}\n`
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildUnits, parseDbTime, stringifyUnitsFile, type UnitRow } from './build.ts'
+import { buildUnits, nextRelease, parseDbTime, stringifyUnitsFile, type UnitRow } from './build.ts'
 
 const row = (unit_id: number, unit_name: string, extra: Partial<UnitRow> = {}): UnitRow => ({
   unit_id,
@@ -53,6 +53,19 @@ describe('buildUnits', () => {
       NOW,
     )
     expect(units.map((u) => u.id)).toEqual([105701, 105801])
+  })
+})
+
+describe('nextRelease', () => {
+  it('returns the earliest upcoming playable release', () => {
+    const rows = [
+      row(100101, 'a'),
+      row(100201, 'b', { start_time: '2026/12/10 12:00:00' }),
+      row(100301, 'c', { start_time: '2026/12/01 12:00:00' }),
+      row(100401, 'd', { start_time: '2026/11/29 12:00:00', search_area_width: 0 }),
+    ]
+    expect(nextRelease(rows, NOW)).toBe('2026-12-01T03:00:00.000Z')
+    expect(nextRelease([row(100101, 'a')], NOW)).toBeUndefined()
   })
 })
 

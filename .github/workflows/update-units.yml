@@ -1,0 +1,58 @@
+name: Update character data
+
+# 每天檢查 master.db 有沒有更新，有的話重新產生角色資料和頭像，commit 到 main 再部署
+on:
+  schedule:
+    # 日服新角色通常在日本時間 12:00 開放，上游每小時 45 分同步一次，
+    # 日本時間 13:15 跑可以趕上當天的新角色
+    - cron: '15 4 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 版本沒變也重新產生
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  # 觸發部署 workflow 用
+  actions: write
+
+concurrency:
+  group: update-units
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - id: units
+        run: pnpm units ${{ inputs.force && '--force' || '' }}
+
+      # 資料變了才 commit；先跑測試和打包，確定新資料不會把網站弄壞
+      - if: steps.units.outputs.changed == 'true'
+        run: pnpm test && pnpm build
+
+      - if: steps.units.outputs.changed == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/data/units.json public/units/icons
+          git commit -m "Update character data (JP $(jq -r .versions.jp src/data/units.json), TW $(jq -r .versions.tw src/data/units.json))"
+          # 跑的期間如果有人推了新 commit，接在後面再推
+          git pull --rebase
+          git push
+
+      # 用預設 GITHUB_TOKEN 推的 commit 不會觸發其他 workflow 的 push 事件，所以手動叫部署
+      - if: steps.units.outputs.changed == 'true'
+        run: gh workflow run deploy.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

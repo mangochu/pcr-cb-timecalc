@@ -41,6 +41,8 @@ export interface Unit {
 export interface UnitsFile {
   /** 產生這份資料時的 master.db 版本，版本沒變就不用重新產生 */
   versions: { jp: string; tw: string }
+  /** 下一個已在資料庫裡、還沒開放的角色的開放時間（ISO），到了就要重新產生 */
+  nextRelease?: string
   units: Unit[]
 }
 
