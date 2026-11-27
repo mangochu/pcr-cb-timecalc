@@ -1,10 +1,11 @@
 import { ref } from 'vue'
+import type { OcrItem } from '../lib/ocrRegions'
 import type { ModelTier, OcrRequest, OcrResponse } from './protocol'
 
 export type OcrStatus = 'idle' | 'loading-model' | 'recognizing'
 
 interface Pending {
-  resolve: (text: string) => void
+  resolve: (items: OcrItem[]) => void
   reject: (err: Error) => void
 }
 
@@ -26,14 +27,15 @@ function getWorker(): Worker {
     const p = pending.get(msg.id)
     pending.delete(msg.id)
     if (pending.size === 0) status.value = 'idle'
-    if (msg.type === 'result') p?.resolve(msg.text)
+    if (msg.type === 'result') p?.resolve(msg.items)
     else p?.reject(new Error(msg.message))
   }
   return worker
 }
 
 export function useOcr() {
-  async function recognize(file: Blob, tier: ModelTier): Promise<string> {
+  /** 回傳辨識到的每段文字和它在圖上的位置 */
+  async function recognize(file: Blob, tier: ModelTier): Promise<OcrItem[]> {
     const image = await file.arrayBuffer()
     const id = nextId++
     const request: OcrRequest = { id, tier, image }

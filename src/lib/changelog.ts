@@ -6,6 +6,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-11-27',
+    items: [
+      '圖片辨識完會在截圖上框出認到的文字，點框可以剔除不要的文字（例如截到的 TOTAL DAMAGE），也可以在圖上拖曳框掉一整塊範圍',
+      '剔除範圍可以沿用到之後的截圖，同樣版面的截圖不用每次重框',
+    ],
+  },
+  {
     date: '2026-11-15',
     items: [
       '新增「設定」：可以切換淺色／深色外觀、調整時間軸字體大小，「時間上色／操作上色」也移到這裡',

@@ -1,9 +1,20 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { useOcr } from '../ocr/useOcr'
 import { MODEL_TIERS, type ModelTier, type OcrPanelState } from '../ocr/protocol'
 import { findSuspiciousLines, normalizeOcrText } from '../lib/ocrNormalize'
+import { buildText, excludedIndexes, type OcrItem, type Region } from '../lib/ocrRegions'
 import { useStorage } from '../composables/useStorage'
+import OcrPreview from './OcrPreview.vue'
+
+/** 一張截圖：原圖尺寸、辨識到的文字框、手動點過的文字框 */
+interface Shot {
+  src: string
+  width: number
+  height: number
+  items: OcrItem[]
+  toggled: Set<number>
+}
 
 const emit = defineEmits<{ text: [text: string, mode: 'replace' | 'append'] }>()
 /** 讓上層顯示「尚未套用」的提醒 */
@@ -13,11 +24,13 @@ const { status, recognize } = useOcr()
 const tier = useStorage<ModelTier>('ocrTier', 'small')
 const normalize = useStorage('ocrNormalize', true)
 const autoApply = useStorage('ocrAutoApply', false)
-const rawText = ref('')
+/** 剔除範圍套用到這次所有截圖；勾選沿用的話下次辨識也保留 */
+const regions = useStorage<Region[]>('ocrExcludeRegions', [])
+const rememberRegions = useStorage('ocrRememberRegions', true)
+const shots = ref<Shot[]>([])
 const editedText = ref<string | null>(null)
 /** 最後一次套用到完整時間軸的內容，跟目前結果不同就代表還沒套用 */
 const appliedText = ref<string | null>(null)
-const previews = ref<string[]>([])
 const error = ref('')
 const progress = ref({ done: 0, total: 0 })
 const dragging = ref(false)
@@ -27,7 +40,30 @@ const dialog = ref<HTMLDialogElement>()
 /** 打開辨識對話框；還沒有結果時直接跳出選檔 */
 function open(pickFile = false) {
   if (!dialog.value?.open) dialog.value?.showModal()
-  if (pickFile && !previews.value.length && !rawText.value) fileInput.value?.click()
+  if (pickFile && !shots.value.length) fileInput.value?.click()
+}
+
+const excludedSets = computed(() =>
+  shots.value.map((s) => excludedIndexes(s.items, s.width, s.height, regions.value, s.toggled)),
+)
+const rawText = computed(() =>
+  shots.value
+    .map((s, i) => buildText(s.items, excludedSets.value[i]))
+    .filter((t) => t !== '')
+    .join('\n'),
+)
+const hasItems = computed(() => shots.value.some((s) => s.items.length))
+const hasExclusions = computed(() => regions.value.length > 0 || shots.value.some((s) => s.toggled.size > 0))
+// 辨識結果或剔除範圍變了就重新產生文字（手動修改會被蓋掉）
+watch(rawText, () => (editedText.value = null))
+
+function toggle(shot: Shot, index: number) {
+  if (!shot.toggled.delete(index)) shot.toggled.add(index)
+}
+
+function clearExclusions() {
+  regions.value = []
+  shots.value.forEach((s) => s.toggled.clear())
 }
 
 const busy = computed(() => progress.value.total > 0 && progress.value.done < progress.value.total)
@@ -62,25 +98,36 @@ async function run(files: File[]) {
   const images = files.filter((f) => f.type.startsWith('image/'))
   if (!images.length || busy.value) return
   open()
-  previews.value.forEach(URL.revokeObjectURL)
-  previews.value = images.map((f) => URL.createObjectURL(f))
-  rawText.value = ''
+  shots.value.forEach((s) => URL.revokeObjectURL(s.src))
+  shots.value = images.map((f) => ({ src: URL.createObjectURL(f), width: 0, height: 0, items: [], toggled: new Set() }))
+  if (!rememberRegions.value) regions.value = []
   editedText.value = null
   appliedText.value = null
   error.value = ''
   progress.value = { done: 0, total: images.length }
 
-  const parts: string[] = []
-  for (const img of images) {
+  for (const [i, img] of images.entries()) {
     try {
-      parts.push(await recognize(img, tier.value))
-      rawText.value = parts.join('\n')
+      const [items, size] = await Promise.all([recognize(img, tier.value), imageSize(img)])
+      Object.assign(shots.value[i], { items, ...size })
     } catch (err) {
       error.value = `辨識失敗：${err instanceof Error ? err.message : String(err)}`
     }
     progress.value.done++
   }
   if (autoApply.value) apply('replace')
+}
+
+/** 原圖尺寸，用來把剔除範圍（比例）換算成像素 */
+async function imageSize(file: Blob) {
+  try {
+    const bmp = await createImageBitmap(file)
+    const size = { width: bmp.width, height: bmp.height }
+    bmp.close()
+    return size
+  } catch {
+    return { width: 0, height: 0 }
+  }
 }
 
 function onFiles(event: Event) {
@@ -105,7 +152,7 @@ function onPaste(event: ClipboardEvent) {
 onMounted(() => window.addEventListener('paste', onPaste))
 onBeforeUnmount(() => {
   window.removeEventListener('paste', onPaste)
-  previews.value.forEach(URL.revokeObjectURL)
+  shots.value.forEach((s) => URL.revokeObjectURL(s.src))
 })
 </script>
 
@@ -161,9 +208,33 @@ onBeforeUnmount(() => {
       <p v-if="statusText" class="status"><span class="spinner" aria-hidden="true" />{{ statusText }}</p>
       <p v-if="error" class="status error">{{ error }}</p>
 
-      <div v-if="previews.length || rawText" class="ocr-result">
-        <div class="thumbs">
-          <img v-for="src in previews" :key="src" :src="src" alt="上傳的截圖" />
+      <div v-if="shots.length" class="ocr-result">
+        <div class="ocr-shots">
+          <div v-if="hasItems" class="exclude-bar">
+            <p class="muted">點文字框可以剔除／恢復；在圖上拖曳可以框掉一整塊不要的範圍，點紅色範圍的空白處可以取消。</p>
+            <span class="exclude-actions">
+              <label class="checkbox">
+                <input v-model="rememberRegions" type="checkbox" />
+                之後的截圖沿用剔除範圍
+              </label>
+              <button type="button" class="ghost" :disabled="!hasExclusions" @click="clearExclusions">全部恢復</button>
+            </span>
+          </div>
+          <div class="thumbs">
+            <OcrPreview
+              v-for="(shot, i) in shots"
+              :key="shot.src"
+              :src="shot.src"
+              :width="shot.width"
+              :height="shot.height"
+              :items="shot.items"
+              :regions="regions"
+              :excluded="excludedSets[i]"
+              @toggle="toggle(shot, $event)"
+              @add-region="regions.push($event)"
+              @remove-region="regions.splice($event, 1)"
+            />
+          </div>
         </div>
         <div class="ocr-text">
           <textarea v-model="text" spellcheck="false" placeholder="辨識結果會出現在這裡，可以先手動修正再套用到完整時間軸" />

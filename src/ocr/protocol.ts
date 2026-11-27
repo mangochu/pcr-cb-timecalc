@@ -1,3 +1,5 @@
+import type { OcrItem } from '../lib/ocrRegions'
+
 export type ModelTier = 'tiny' | 'small' | 'medium'
 
 export const MODEL_TIERS: { value: ModelTier; label: string }[] = [
@@ -18,5 +20,5 @@ export interface OcrRequest {
 export type OcrResponse =
   | { type: 'loading-model'; id: number }
   | { type: 'recognizing'; id: number }
-  | { type: 'result'; id: number; text: string; confidence: number }
+  | { type: 'result'; id: number; text: string; items: OcrItem[]; confidence: number }
   | { type: 'error'; id: number; message: string }

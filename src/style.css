@@ -743,10 +743,79 @@ kbd {
   overflow: auto;
 }
 
-.thumbs img {
-  width: 100%;
+.ocr-shots {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+
+.exclude-bar {
+  display: grid;
+  gap: 6px;
+}
+
+.exclude-bar p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.exclude-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ocr-preview {
+  position: relative;
   border-radius: 8px;
   border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.ocr-preview img {
+  display: block;
+  width: 100%;
+  user-select: none;
+}
+
+.ocr-preview svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  /* 在圖上拖曳是框選範圍，不是捲動 */
+  touch-action: none;
+}
+
+.ocr-preview .box {
+  fill: transparent;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+
+.ocr-preview .box:hover {
+  fill: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.ocr-preview .box.excluded {
+  fill: color-mix(in srgb, var(--danger) 35%, transparent);
+  stroke: var(--danger);
+  stroke-dasharray: 4 3;
+}
+
+.ocr-preview .region {
+  fill: color-mix(in srgb, var(--danger) 18%, transparent);
+  stroke: var(--danger);
+  stroke-width: 2;
+}
+
+.ocr-preview .region.draft {
+  stroke-dasharray: 6 4;
 }
 
 .ocr-text {

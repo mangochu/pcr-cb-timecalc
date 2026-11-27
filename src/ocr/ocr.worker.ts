@@ -53,7 +53,9 @@ async function handle({ id, tier, image }: OcrRequest) {
     const ocr = await getService(tier, id)
     post({ type: 'recognizing', id })
     const result = await ocr.recognize(image)
-    post({ type: 'result', id, text: result.text, confidence: result.confidence })
+    // 每段文字連同位置一起傳回去，畫面上才能畫框、讓使用者剔除不要的範圍
+    const items = result.lines.flatMap((line, i) => line.map((r) => ({ text: r.text, box: r.box, line: i })))
+    post({ type: 'result', id, text: result.text, items, confidence: result.confidence })
   } catch (err) {
     post({ type: 'error', id, message: err instanceof Error ? err.message : String(err) })
   }
