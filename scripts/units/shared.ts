@@ -1,0 +1,48 @@
+import { fileURLToPath } from 'node:url'
+
+const root = (p: string) => fileURLToPath(new URL(`../../${p}`, import.meta.url))
+
+export const FINGERPRINT_PATH = root('scripts/units/fingerprint.json')
+export const UNITS_PATH = root('src/data/units.json')
+export const ALIASES_PATH = root('src/data/unitAliases.json')
+export const ICON_DIR = root('public/units/icons')
+export const CACHE_DIR = root('.cache/units')
+
+/** unit_id 小於這個值的是玩家角色，再上去是敵人、NPC */
+export const MAX_PLAYABLE_ID = 190000
+
+/**
+ * 指紋記錄的欄位（舊版 unit_data 的欄位名）。
+ * 不放 start_time：遊戲之後改過很多角色的開始時間，跟舊資料只對得上六成多
+ */
+export const FINGERPRINT_FIELDS = ['unit_name', 'kana', 'search_area_width'] as const
+export type FingerprintField = (typeof FINGERPRINT_FIELDS)[number]
+
+/** 欄位名 → { unit_id → 值 } */
+export type Fingerprint = Record<FingerprintField, Record<string, string | number>>
+
+/** 有哪些星級的頭像。戰隊戰的角色都是 3 星以上，所以只收 3 星和 6 星的圖 */
+export type IconRarity = 3 | 6
+
+export interface Unit {
+  id: number
+  /** 日文名 */
+  jp: string
+  /** 日文假名讀音 */
+  kana: string
+  /** 台服正式譯名，台服還沒出的角色沒有 */
+  tw?: string
+  /** 站位值（search_area_width），越小站越前面 */
+  range: number
+  /** 已經下載好的頭像星級，空的代表上游還沒有圖 */
+  icons: IconRarity[]
+}
+
+export interface UnitsFile {
+  /** 產生這份資料時的 master.db 版本，版本沒變就不用重新產生 */
+  versions: { jp: string; tw: string }
+  units: Unit[]
+}
+
+/** 頭像檔名用遊戲內的 icon id：3 星是 unit_id + 30、6 星是 unit_id + 60 */
+export const iconId = (unitId: number, rarity: IconRarity) => unitId + rarity * 10
