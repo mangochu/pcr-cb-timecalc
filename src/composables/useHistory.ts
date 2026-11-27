@@ -1,6 +1,7 @@
 import { useStorage } from './useStorage'
 import { convertTimeline } from '../lib/timeline'
 import type { SharedEntry } from '../lib/share'
+import type { TeamMember } from '../lib/units'
 
 export interface HistoryEntry {
   id: string
@@ -9,6 +10,8 @@ export interface HistoryEntry {
   remaining: number
   input: string
   output: string
+  /** 隊伍；加這個功能之前存的紀錄沒有 */
+  team?: TeamMember[]
 }
 
 type NewEntry = Omit<HistoryEntry, 'id' | 'savedAt' | 'title'> & { title?: string }
@@ -58,6 +61,7 @@ export function useHistory() {
       remaining: item.remaining,
       input: item.input,
       output: convertTimeline(item.input, { remaining: item.remaining }).text,
+      ...(item.team ? { team: item.team } : {}),
     }))
     entries.value = [...added, ...entries.value].slice(0, MAX_ENTRIES)
     return { added: added.length, skipped: items.length - added.length }

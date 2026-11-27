@@ -1475,3 +1475,188 @@ textarea,
     box-shadow: none;
   }
 }
+
+/* 隊伍：頭像依站位排列，左邊後排、右邊前排（同遊戲畫面） */
+.unit-icon {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.unit-icon.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+
+.team-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 16px;
+  text-align: left;
+  white-space: normal;
+  border-radius: var(--radius);
+}
+
+.team-bar-label {
+  display: grid;
+  font-weight: 600;
+}
+
+.team-bar-hint {
+  font-size: 0.75rem;
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.team-slots {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-slot {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  width: 72px;
+}
+
+/* 名字最多兩行，括號裡的版本名（新年、夏日…）才看得到 */
+.team-slot-name,
+.unit-option-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+
+.team-current {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.team-current .settings-hint {
+  margin: 0;
+}
+
+.team-slot-remove {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.team-slot-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--surface);
+  font-size: 0.6rem;
+}
+
+.star6-toggle {
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.star6-toggle[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.unit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 4px;
+  max-height: min(45vh, 420px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.unit-option {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 4px 2px;
+  white-space: normal;
+  border-color: transparent;
+  background: transparent;
+}
+
+.unit-option[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+
+.unit-grid-empty {
+  grid-column: 1 / -1;
+  padding: 12px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  /* 手機版畫面高度有限：只留頭像，名字看 title／讀屏的說明 */
+  .team-bar {
+    gap: 10px;
+    padding: 6px 12px;
+  }
+
+  .team-bar .team-bar-hint,
+  .team-bar .team-slot-name {
+    display: none;
+  }
+
+  .team-bar .team-slot {
+    width: auto;
+  }
+
+  .team-bar .unit-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .team-bar .team-slots {
+    flex: 1;
+    justify-content: space-between;
+    max-width: 260px;
+  }
+
+  .team-current .team-slot {
+    width: 56px;
+  }
+}

@@ -12,6 +12,9 @@ import HighlightedTimeline from './components/HighlightedTimeline.vue'
 import ExpandButton from './components/ExpandButton.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
+import TeamBar from './components/TeamBar.vue'
+import TeamPicker from './components/TeamPicker.vue'
+import type { TeamMember } from './lib/units'
 import { useSettings } from './composables/useSettings'
 import type { OcrPanelState } from './ocr/protocol'
 
@@ -25,6 +28,8 @@ const SLIDER_TICKS = [1, 30, 60, 90]
 
 const remainingText = useStorage('remaining', '1:30')
 const input = useStorage('draft', '')
+const team = useStorage<TeamMember[]>('team', [])
+const teamPicker = ref<InstanceType<typeof TeamPicker>>()
 const { theme, fontSize, colorTime, colorOps } = useSettings()
 const settingsDialog = ref<InstanceType<typeof SettingsDialog>>()
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
@@ -103,7 +108,13 @@ function showToast(msg: string) {
 
 function saveToHistory(title?: string) {
   if (!result.value || remaining.value === null || !canSave.value) return
-  history.save({ title, remaining: remaining.value, input: input.value, output: result.value.text })
+  history.save({
+    title,
+    remaining: remaining.value,
+    input: input.value,
+    output: result.value.text,
+    ...(team.value.length ? { team: team.value } : {}),
+  })
 }
 
 async function copyResult() {
@@ -141,6 +152,8 @@ function onImport(items: SharedEntry[]) {
 function loadEntry(entry: HistoryEntry) {
   input.value = entry.input
   remainingText.value = formatTime(entry.remaining)
+  // 舊紀錄沒有隊伍：清空，不要留著上一份時間軸的隊伍造成誤會
+  team.value = entry.team ?? []
   drawerOpen.value = false
   showToast('已載入紀錄')
 }
@@ -281,6 +294,8 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
         </p>
       </section>
 
+      <TeamBar :team="team" @edit="teamPicker?.open()" />
+
       <div v-if="ocrState !== 'idle'" class="ocr-banner" role="status">
         <span class="ocr-banner-text">
           <template v-if="ocrState === 'pending'">截圖辨識結果<strong>尚未套用</strong>到完整時間軸</template>
@@ -369,6 +384,8 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
   </main>
 
   <UpdatePrompt />
+
+  <TeamPicker ref="teamPicker" v-model:team="team" />
 
   <SettingsDialog
     ref="settingsDialog"

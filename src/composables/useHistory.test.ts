@@ -61,6 +61,16 @@ describe('useHistory', () => {
     expect(history.entries.value[0].output).toBe('0:59 OOXOO')
   })
 
+  it('keeps the team when saving and importing', () => {
+    const history = useHistory()
+    history.clear()
+    const team = [{ id: 100101 }, { id: 105801, star6: true }]
+    history.save({ ...entry(59), team })
+    expect(history.entries.value[0].team).toEqual(team)
+    history.importEntries([{ title: 'b', remaining: 30, input: 'B', team }])
+    expect(history.entries.value[0].team).toEqual(team)
+  })
+
   it('falls back to the first line for a new timeline', () => {
     const history = useHistory()
     history.clear()
