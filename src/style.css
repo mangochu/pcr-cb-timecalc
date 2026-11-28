@@ -412,9 +412,18 @@ select {
   display: none;
 }
 
+/* 編輯時間軸那邊的存紀錄：只在手機版只看時間軸時顯示（其他時候換算結果那邊就有） */
+.input-save {
+  display: none;
+}
+
 @media (max-width: 760px) {
   .view-toggle {
     display: flex;
+  }
+
+  .editors[data-view='input'] .input-save {
+    display: inline-flex;
   }
 
   .editors[data-view='input'] .editor-output,

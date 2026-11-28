@@ -442,6 +442,16 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
             </button>
             <span class="actions">
               <button type="button" class="ghost" :disabled="!input" @click="input = ''">清空</button>
+              <!-- 手機版只看「編輯時間軸」時，換算結果那邊的存紀錄看不到，這裡也放一個；有沒存的修改時改成主要按鈕 -->
+              <button
+                type="button"
+                class="input-save"
+                :class="loadedEntryChanged ? 'primary' : 'ghost'"
+                :disabled="!canSave"
+                @click="openSaveDialog"
+              >
+                存紀錄
+              </button>
               <ExpandButton :expanded="expanded === 'input'" label="完整時間軸" @toggle="toggleExpand('input')" />
             </span>
           </div>
