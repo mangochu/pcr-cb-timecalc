@@ -19,7 +19,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { formatRatios, locateUnitTable, readElements, readUnitRows } from './locate.ts'
-import { buildUnits, nextRelease, stringifyUnitsFile } from './build.ts'
+import { buildUnits, stringifyUnitsFile } from './build.ts'
 import {
   ALIASES_PATH,
   CACHE_DIR,
@@ -154,9 +154,7 @@ async function main() {
   // 上次有角色還沒有頭像（上游晚一點才放圖），版本沒變也要再跑一次
   const incomplete = previous?.units.some((u) => !u.icons.includes(3)) ?? false
   const sameVersion = previous?.versions.jp === versions.jp && previous?.versions.tw === versions.tw
-  // 資料庫裡有還沒開放的角色，開放時間到了也要重新產生
-  const releaseDue = previous?.nextRelease !== undefined && Date.parse(previous.nextRelease) <= Date.now()
-  if (sameVersion && !incomplete && !releaseDue && !args.force) {
+  if (sameVersion && !incomplete && !args.force) {
     console.log(`master.db 沒有更新（日服 ${versions.jp}、台服 ${versions.tw}），不用重新產生`)
     setOutput('changed', 'false')
     return
@@ -167,10 +165,7 @@ async function main() {
 
   const jp = loadRows('jp', args['jp-db'] ?? (await downloadDb('jp', versions.jp)), fp.jp, fp.element)
   const { rows: twRows } = loadRows('tw', args['tw-db'] ?? (await downloadDb('tw', versions.tw)), fp.tw)
-  const jpRows = jp.rows
-  const now = new Date()
-  const built = buildUnits(jpRows, twRows, now, jp.elements)
-  const next = [nextRelease(jpRows, now), nextRelease(twRows, now)].filter((t) => t !== undefined).sort()[0]
+  const built = buildUnits(jp.rows, twRows, jp.elements)
 
   if (previous && built.length < previous.units.length * (1 - MAX_SHRINK)) {
     throw new Error(`角色數從 ${previous.units.length} 變成 ${built.length}，可能比對錯了，不寫入`)
@@ -178,7 +173,7 @@ async function main() {
 
   const units = await fillIcons(built)
   const before = stringifyUnitsFile(previous ?? { versions: {}, units: [] })
-  const after = stringifyUnitsFile({ versions, nextRelease: next, units })
+  const after = stringifyUnitsFile({ versions, units })
   mkdirSync(join(UNITS_PATH, '..'), { recursive: true })
   writeFileSync(UNITS_PATH, after)
   setOutput('changed', String(before !== after))

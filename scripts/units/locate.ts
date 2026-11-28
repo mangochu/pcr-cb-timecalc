@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { FINGERPRINT_FIELDS, type Fingerprint, type FingerprintField } from './shared.ts'
-import { parseDbTime, type UnitRow } from './build.ts'
+import type { UnitRow } from './build.ts'
 
 /** 每個欄位至少要有這個比例的已知角色值完全對上，才算找到（留一點空間給改名、調整數值） */
 export const MIN_MATCH_RATIO = 0.9
@@ -12,8 +12,6 @@ export interface Located {
   columns: Record<FingerprintField, string>
   /** 每個欄位對上的比例，失敗時印出來方便查 */
   ratios: Record<FingerprintField, number>
-  /** 開始時間欄位（start_time） */
-  startColumn: string
 }
 
 type Row = Record<string, unknown>
@@ -101,30 +99,12 @@ function matchTable(table: string, rows: Row[], ids: number[], fp: Fingerprint):
   const pick = <T>(f: (v: { column: string; ratio: number }) => T) =>
     Object.fromEntries(FINGERPRINT_FIELDS.map((field) => [field, f(assigned.get(field) ?? { column: '', ratio: 0 })]))
 
-  const startColumn = findStartColumn(rows, columns)
-  if (!startColumn) return null
-
   return {
     table,
     idColumn,
     columns: pick((v) => v.column) as Record<FingerprintField, string>,
     ratios: pick((v) => v.ratio) as Record<FingerprintField, number>,
-    startColumn,
   }
-}
-
-/**
- * 開始時間的值會變（遊戲改過很多角色的開始時間），沒辦法用指紋比對，改用形狀判斷：
- * unit_data 剛好有兩個日期欄位（start_time、end_time），每一列都是開始 ≤ 結束。
- */
-export function findStartColumn(rows: Row[], columns: string[]): string | null {
-  const dates = columns.filter((c) => rows.every((r) => parseDbTime(r[c]) !== null))
-  if (dates.length !== 2) return null
-  const [a, b] = dates
-  const le = (x: string, y: string) => rows.every((r) => parseDbTime(r[x])! <= parseDbTime(r[y])!)
-  if (le(a, b)) return a
-  if (le(b, a)) return b
-  return null
 }
 
 export function formatRatios(ratios: Record<string, number>): string {
@@ -138,7 +118,6 @@ export function readUnitRows(db: DatabaseSync, loc: Located): UnitRow[] {
   const select = [
     `"${loc.idColumn}" as unit_id`,
     ...FINGERPRINT_FIELDS.map((f) => `"${loc.columns[f]}" as ${f}`),
-    `"${loc.startColumn}" as start_time`,
   ].join(', ')
   return db.prepare(`select ${select} from "${loc.table}" order by unit_id`).all() as never
 }

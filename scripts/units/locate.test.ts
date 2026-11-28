@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { findStartColumn, locateUnitTable, readUnitRows } from './locate.ts'
+import { locateUnitTable, readUnitRows } from './locate.ts'
 import type { Fingerprint } from './shared.ts'
 
 const UNITS = Array.from({ length: 20 }, (_, i) => ({
@@ -40,7 +40,6 @@ describe('locateUnitTable', () => {
       table: 'v1_aaa',
       idColumn: 'c_id',
       columns: { unit_name: 'c_name', kana: 'c_kana', search_area_width: 'c_range' },
-      startColumn: 'c_start',
     })
   })
 
@@ -52,7 +51,6 @@ describe('locateUnitTable', () => {
       unit_name: '角色0',
       kana: 'かな0',
       search_area_width: 100,
-      start_time: '2022/07/19 8:00:00',
     })
   })
 
@@ -68,19 +66,5 @@ describe('locateUnitTable', () => {
 
   it('throws instead of guessing when too much has changed', () => {
     expect(() => locateUnitTable(makeDb({ renamed: 10 }), fingerprint)).toThrow('找不到角色資料表')
-  })
-})
-
-describe('findStartColumn', () => {
-  it('picks the earlier of the two date columns', () => {
-    const rows = [
-      { a: '2030/12/31 15:00:00', b: '2015/04/01 15:00:00', n: 1 },
-      { a: '2030/12/31 15:00:00', b: '2022/07/19 8:00:00', n: 2 },
-    ]
-    expect(findStartColumn(rows, ['a', 'b', 'n'])).toBe('b')
-  })
-
-  it('gives up unless there are exactly two date columns', () => {
-    expect(findStartColumn([{ a: '2015/04/01 15:00:00' }], ['a'])).toBeNull()
   })
 })

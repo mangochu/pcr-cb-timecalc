@@ -13,7 +13,7 @@ export const MAX_PLAYABLE_ID = 190000
 
 /**
  * 指紋記錄的欄位（舊版 unit_data 的欄位名）。
- * 不放 start_time：遊戲之後改過很多角色的開始時間，跟舊資料只對得上六成多
+ * 不放 start_time：遊戲每次復刻都會改開始時間，跟舊資料對不上（也不拿它判斷任何事）
  */
 export const FINGERPRINT_FIELDS = ['unit_name', 'kana', 'search_area_width'] as const
 export type FingerprintField = (typeof FINGERPRINT_FIELDS)[number]
@@ -43,8 +43,6 @@ export interface Unit {
 export interface UnitsFile {
   /** 產生這份資料時的 master.db 版本，版本沒變就不用重新產生 */
   versions: { jp: string; tw: string }
-  /** 下一個已在資料庫裡、還沒開放的角色的開放時間（ISO），到了就要重新產生 */
-  nextRelease?: string
   units: Unit[]
 }
 
