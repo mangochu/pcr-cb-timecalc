@@ -5,7 +5,8 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { pinyin } from 'pinyin-pro'
-import { READINGS_PATH, readAliases, UNITS_PATH, type UnitsFile } from './shared.ts'
+import { buildFolds, simplify } from './folds.ts'
+import { FOLDS_PATH, READINGS_PATH, readAliases, UNITS_PATH, type UnitsFile } from './shared.ts'
 
 const HAN = /\p{Script=Han}/u
 
@@ -65,14 +66,24 @@ export function buildReadings(names: string[], chars: Set<string> = commonChars(
   return Object.fromEntries([...table].sort(([a], [b]) => (a < b ? -1 : 1)).map(([r, cs]) => [r, cs.join('')]))
 }
 
-/** 一個讀音一行 */
-export function stringifyReadings(table: Record<string, string>): string {
-  const lines = Object.entries(table).map(([r, cs]) => `  ${JSON.stringify(r)}: ${JSON.stringify(cs)}`)
+/** 一行一筆的 JSON 物件，git diff 才看得出改了哪些 */
+function stringifyMap(map: Record<string, string>): string {
+  const lines = Object.entries(map).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`)
   return `{\n${lines.join(',\n')}\n}\n`
 }
 
-/** 依目前的角色資料和暱稱重新產生讀音表，回傳內容有沒有變 */
-export function writeReadingsFile(): boolean {
+/** 寫檔，回傳內容有沒有變 */
+function writeIfChanged(path: string, text: string): boolean {
+  const before = existsSync(path) ? readFileSync(path, 'utf8') : ''
+  if (before !== text) writeFileSync(path, text)
+  return before !== text
+}
+
+/**
+ * 依目前的角色資料和暱稱，重新產生比對用的讀音表和繁簡對照表，回傳有沒有變。
+ * 比對時名字會先換成簡體（見 folds.ts），所以讀音表也要收名字的簡體字
+ */
+export function writeMatchData(): boolean {
   const units = (JSON.parse(readFileSync(UNITS_PATH, 'utf8')) as UnitsFile).units
   const aliases = readAliases()
   const names = [
@@ -80,8 +91,9 @@ export function writeReadingsFile(): boolean {
     ...Object.values(aliases.names).flat(),
     ...Object.values(aliases.versions).flat(),
   ]
-  const after = stringifyReadings(buildReadings(names))
-  const before = existsSync(READINGS_PATH) ? readFileSync(READINGS_PATH, 'utf8') : ''
-  if (before !== after) writeFileSync(READINGS_PATH, after)
-  return before !== after
+  const chars = commonChars()
+  const readings = buildReadings([...names, ...names.map(simplify)], chars)
+  const readingsChanged = writeIfChanged(READINGS_PATH, stringifyMap(readings))
+  const foldsChanged = writeIfChanged(FOLDS_PATH, stringifyMap(buildFolds(names, chars)))
+  return readingsChanged || foldsChanged
 }

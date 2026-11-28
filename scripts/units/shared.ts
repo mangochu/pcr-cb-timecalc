@@ -7,6 +7,7 @@ export const FINGERPRINT_PATH = root('scripts/units/fingerprint.json')
 export const UNITS_PATH = root('src/data/units.json')
 export const ALIASES_PATH = root('src/data/unitAliases.json')
 export const READINGS_PATH = root('src/data/readings.json')
+export const FOLDS_PATH = root('src/data/charFolds.json')
 export const ICON_DIR = root('public/units/icons')
 export const CACHE_DIR = root('.cache/units')
 

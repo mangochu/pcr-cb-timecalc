@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { answersPending, createDetector, detectTeam, resolveVersions } from './detectTeam'
 import aliasesFile from '../data/unitAliases.json'
 import { baseName as baseOf, createAliases, versionOf } from './units'
-import { ALIASES, getUnit, UNITS } from './units'
+import { ALIASES, getUnit, normalize, searchUnits, UNITS } from './units'
 import readings from '../data/readings.json'
 
 const team = (text: string) => detectTeam(text).team.map((m) => m.id)
@@ -157,7 +157,9 @@ describe('matching by sound', () => {
 describe('readings.json', () => {
   it('covers every character in the names (run pnpm readings after editing unitAliases.json)', () => {
     const covered = new Set(Object.values(readings).join(''))
-    const names = UNITS.flatMap((u) => [u.tw ?? '', ...ALIASES.all(u.id)]).join('')
+    // 比對時名字會先換成簡體，兩種寫法都要查得到讀音
+    const raw = UNITS.flatMap((u) => [u.tw ?? '', ...ALIASES.all(u.id)]).join('')
+    const names = raw + normalize(raw)
     const missing = [...new Set(names)].filter((c) => /\p{Script=Han}/u.test(c) && !covered.has(c))
     expect(missing).toEqual([])
   })
@@ -202,5 +204,16 @@ describe('unitAliases.json', () => {
     const versions = new Set(UNITS.map((u) => (u.tw ? versionOf(u.tw) : undefined)))
     expect(Object.keys(aliasesFile.names).filter((n) => !names.has(n))).toEqual([])
     expect(Object.keys(aliasesFile.versions).filter((v) => !versions.has(v))).toEqual([])
+  })
+})
+
+describe('simplified and variant characters', () => {
+  it('match the traditional names exactly, without a sound guess', () => {
+    expect(detectTeam('薇欧莉特>OOOOO')).toMatchObject({ pending: [{ name: '薇歐莉特' }], guesses: [] })
+    expect(detectTeam('可可萝>OOOOO')).toMatchObject({ pending: [{ name: '可可蘿' }], guesses: [] })
+  })
+
+  it('work in the unit search too', () => {
+    expect(searchUnits('可可萝').map((u) => u.tw)).toContain('可可蘿')
   })
 })

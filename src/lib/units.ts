@@ -3,6 +3,7 @@
 
 import unitsFile from '../data/units.json'
 import aliasesFile from '../data/unitAliases.json'
+import foldsFile from '../data/charFolds.json'
 
 export interface Unit {
   id: number
@@ -114,8 +115,9 @@ export function iconUrl(unit: Unit, star6 = false): string | null {
 }
 
 /**
- * 搜尋用的正規化：全形轉半形、英文轉小寫、片假名轉平假名、拿掉空白和中點，
- * 讓「ﾍﾟｺ」「ペコ」「ぺこ」都對得上。
+ * 比對、搜尋用的正規化：全形轉半形、英文轉小寫、片假名轉平假名、拿掉空白和中點、
+ * 繁簡和異體字統一成同一個字，讓「ﾍﾟｺ」「ペコ」「ぺこ」、「切嚕」「切噜」都對得上。
+ * 只用來比較，不要拿來顯示。
  */
 export function normalize(text: string): string {
   return text
@@ -123,11 +125,13 @@ export function normalize(text: string): string {
     .toLowerCase()
     .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
     .replace(/[\s・･‧]/g, '')
-    .replace(/[眞]/g, (c) => VARIANT_CHARS[c])
+    .replace(/\p{Script=Han}/gu, (c) => FOLDS[VARIANT_CHARS[c] ?? c] ?? VARIANT_CHARS[c] ?? c)
 }
 
 /** 時間軸常見的異體字（輸入法或 OCR 打出來的），統一成角色名用的字 */
 const VARIANT_CHARS: Record<string, string> = { 眞: '真' }
+/** 繁體 → 簡體，只收角色名用到的字（scripts/units/folds.ts 產生） */
+const FOLDS: Record<string, string> = foldsFile
 
 /** 名稱（日文、台服譯名、簡稱）和假名分開：同一隻角色的各種版本假名都一樣（ネネカ、ネネカ（ニューイヤー）都是ねねか） */
 const SEARCH_KEYS = new Map(

@@ -1,5 +1,5 @@
 /**
- * 產生角色資料（src/data/units.json）、讀音表（src/data/readings.json）和頭像（public/units/icons/）。
+ * 產生角色資料（src/data/units.json）、比對用的讀音表、繁簡對照表（src/data/readings.json、charFolds.json）和頭像（public/units/icons/）。
  *
  * 資料來源：
  * - master.db：https://github.com/Expugn/priconne-database（社群機器人每小時同步遊戲資料）
@@ -20,7 +20,7 @@ import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { formatRatios, locateUnitTable, readElements, readUnitRows } from './locate.ts'
 import { buildUnits, stringifyUnitsFile } from './build.ts'
-import { writeReadingsFile } from './readings.ts'
+import { writeMatchData } from './readings.ts'
 import {
   CACHE_DIR,
   FINGERPRINT_PATH,
@@ -177,8 +177,8 @@ async function main() {
   const after = stringifyUnitsFile({ versions, units })
   mkdirSync(join(UNITS_PATH, '..'), { recursive: true })
   writeFileSync(UNITS_PATH, after)
-  const readingsChanged = writeReadingsFile()
-  setOutput('changed', String(before !== after || readingsChanged))
+  const matchDataChanged = writeMatchData()
+  setOutput('changed', String(before !== after || matchDataChanged))
 
   const aliases = readAliases()
   const noChinese = units.filter((u) => !u.tw && !aliases.names[u.jp]?.length)
