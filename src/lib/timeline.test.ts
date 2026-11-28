@@ -339,3 +339,19 @@ TL:きたいくよ
     expect(r.text).toBe('500萬傷害\n1:00 OOXOO')
   })
 })
+
+describe('marked times', () => {
+  it('converts times after a ★ marker and keeps the marker', () => {
+    const text = `　 115 真雪 → oxxox
+★ 109 跳秒時Auto on
+　     菫（Auto）→ ooooo
+　 100 沙貓 → ooxxo
+★ 016 沙貓（斷1技）
+　 015 真雪 → oxoxo
+※0:10 菫 → ooooo`
+    expect(convertTimeline(text, { remaining: 60 }).text).toBe(`　 045 真雪 → oxxox
+★ 039 跳秒時Auto on
+　     菫（Auto）→ ooooo
+　 030 沙貓 → ooxxo`)
+  })
+})

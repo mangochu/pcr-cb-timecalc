@@ -136,3 +136,12 @@ P.S.這組跟另一組闇法傷害差不多`
     ])
   })
 })
+
+describe('marked times', () => {
+  it('colors the time after a ★ marker', () => {
+    const text = `　 110 泳菜 → oxoox
+★ 109 跳秒時Auto on
+　 100 沙貓 → ooxxo`
+    expect(show(highlightTimeline(text))).toEqual(['　 [110] 泳菜 → oxoox', '★ [109] 跳秒時Auto *on*', '　 [100] 沙貓 → o*o**x**x**o*'])
+  })
+})

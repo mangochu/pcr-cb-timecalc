@@ -3,9 +3,10 @@ export const FULL_TIME = 90
 
 // 行首的時間，例如 "1:18 涅妃>OOOOO"；同時接受全形冒號，以及省略冒號的三位數 "110"、"042"。
 // 也接受區間 "0:18-17"、"0:18~0:17"（第 4～6 組是區間的分隔符號、分、秒）
+// 時間前面可以有標記目押、重點的符號（"★ 109 跳秒時Auto on"），算在第 1 組的前綴裡
 const MINUTE = String.raw`(\d{1,2}(?=[:：])|[01](?=\d{2}(?!\d)))[:：]?`
 export const TIME_LINE_RE = new RegExp(
-  String.raw`^(\s*)${MINUTE}(\d{2})(?:([ \t]*[-~～][ \t]*)(?:${MINUTE})?(\d{2}))?(?!\d)`,
+  String.raw`^(\s*(?:[★☆*＊※][ \t　]*)?)${MINUTE}(\d{2})(?:([ \t]*[-~～][ \t]*)(?:${MINUTE})?(\d{2}))?(?!\d)`,
 )
 // 沒有時間、接續上一個時間點的行，例如 ">眞穗>OOXOO"、"→公雪XOOXO"
 const CONTINUATION_RE = /^\s*(?:[>＞→⇒➡]|->)/
