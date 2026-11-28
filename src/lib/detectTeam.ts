@@ -24,6 +24,11 @@ export interface DetectedTeam {
   pending: PendingChoice[]
   /** 依讀音認出來的寫法 */
   guesses: SoundGuess[]
+  /**
+   * 時間軸裡所有「只寫名字、有好幾個版本」的角色，包含已經依屬性選好的。
+   * 使用者把選好（或選錯）的版本移除時，用來把「選是哪個版本」放回來
+   */
+  choices: PendingChoice[]
 }
 
 /** 名字中間的分隔：「涅妃‧涅羅」、「ネフィ＝ネラ」 */
@@ -291,17 +296,17 @@ export function createDetector(
     const picks = resolveVersions(mentions, (id) => byId.get(id)?.element)
     const team: TeamMember[] = []
     const pending: PendingChoice[] = []
+    const choices: PendingChoice[] = []
     mentions.forEach((m, i) => {
+      // 同一隻角色的版本：顯示名字；暱稱對到不同角色（「妹妹」是璃乃也是茜里）：顯示時間軸的寫法
+      const bases = new Set(m.candidates.map((id) => byId.get(id)!).map((u) => baseName(u.tw ?? u.jp)))
+      const choice = { name: bases.size === 1 ? [...bases][0] : (labels.get(m.key) ?? m.key), candidates: m.candidates }
+      if (m.candidates.length > 1) choices.push(choice)
       const pick = picks[i]
       if (pick !== undefined) team.push({ id: pick })
-      else {
-        // 同一隻角色的版本：顯示名字；暱稱對到不同角色（「妹妹」是璃乃也是茜里）：顯示時間軸的寫法
-        const bases = new Set(m.candidates.map((id) => byId.get(id)!).map((u) => baseName(u.tw ?? u.jp)))
-        const name = bases.size === 1 ? [...bases][0] : (labels.get(m.key) ?? m.key)
-        pending.push({ name, candidates: m.candidates })
-      }
+      else pending.push(choice)
     })
-    return { team, pending, guesses: mentions.flatMap((m) => m.guesses) }
+    return { team, pending, guesses: mentions.flatMap((m) => m.guesses), choices }
   }
 }
 

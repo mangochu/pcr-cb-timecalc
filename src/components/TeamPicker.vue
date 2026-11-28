@@ -25,7 +25,7 @@ const team = defineModel<TeamMember[]>('team', { required: true })
 /** 只寫名字、分不出版本的角色：在這裡選版本 */
 const pending = defineModel<PendingChoice[]>('pending', { required: true })
 /** 時間軸裡出現的角色，列在最上面方便加入 */
-const props = defineProps<{ suggested?: TeamMember[]; guesses?: SoundGuess[] }>()
+const props = defineProps<{ suggested?: TeamMember[]; guesses?: SoundGuess[]; choices?: PendingChoice[] }>()
 const suggestedUnits = computed(() =>
   (props.suggested ?? []).map((m) => getUnit(m.id)).filter((u): u is Unit => u !== undefined),
 )
@@ -109,8 +109,19 @@ function clearAll() {
   pending.value = []
 }
 
+/**
+ * 移除隊伍裡的角色。如果它是時間軸裡只寫名字的角色（選錯版本、自動選的不對），
+ * 把「選是哪個版本」放回來，不用自己再搜尋
+ */
 function remove(id: number) {
-  team.value = team.value.filter((m) => m.id !== id)
+  // 用算好的新隊伍判斷：v-model 要等父層更新完，team.value 才會是新的
+  const next = team.value.filter((m) => m.id !== id)
+  team.value = next
+  const choice = props.choices?.find((c) => c.candidates.includes(id))
+  if (!choice) return
+  const alreadyPending = pending.value.some((p) => p.candidates.join() === choice.candidates.join())
+  const stillAnswered = next.some((m) => choice.candidates.includes(m.id))
+  if (!alreadyPending && !stillAnswered) pending.value = [...pending.value, choice]
 }
 
 /** 目前顯示的是不是 6 星：個別切換過的照個別，沒切換過照設定 */

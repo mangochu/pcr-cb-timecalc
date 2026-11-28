@@ -65,7 +65,7 @@ describe('detectTeam', () => {
     expect(team('涅妃‧涅羅（鬼面佛心）>OOOOO')).toEqual([idOf('涅妃‧涅羅（鬼面佛心）')])
     expect(team('マホ（ガルパン）')).toEqual([MAHO_GP])
     // 同時寫了全名和只寫名字：當成同一隻
-    expect(detectTeam('碧（露營）\n碧')).toEqual({ team: [{ id: AOI_CAMP }], pending: [], guesses: [] })
+    expect(detectTeam('碧（露營）\n碧')).toEqual({ team: [{ id: AOI_CAMP }], pending: [], guesses: [], choices: [] })
   })
 
   it('treats names without a version as every version', () => {
@@ -82,8 +82,8 @@ describe('detectTeam', () => {
   })
 
   it('does not take one-character names out of ordinary words', () => {
-    expect(detectTeam('單純的打法，霞光')).toEqual({ team: [], pending: [], guesses: [] })
-    expect(detectTeam('全自動打法:OOXXX auto on set')).toEqual({ team: [], pending: [], guesses: [] })
+    expect(detectTeam('單純的打法，霞光')).toEqual({ team: [], pending: [], guesses: [], choices: [] })
+    expect(detectTeam('全自動打法:OOXXX auto on set')).toEqual({ team: [], pending: [], guesses: [], choices: [] })
   })
 
   // 用自己的別名表測，unitAliases.json 之後怎麼改都不影響
@@ -215,5 +215,14 @@ describe('simplified and variant characters', () => {
 
   it('work in the unit search too', () => {
     expect(searchUnits('可可萝').map((u) => u.tw)).toContain('可可蘿')
+  })
+})
+
+describe('choices', () => {
+  it('lists every bare name with several versions, including ones already picked by element', () => {
+    // 厄莉絲依屬性選成夏日（風），但移除後要能重選版本
+    const result = detectTeam('厄莉絲\n真步（探險家）')
+    expect(result.team.map((m) => m.id)).toContain(ERIS_SUMMER)
+    expect(result.choices).toEqual([{ name: '厄莉絲', candidates: [ERIS, ERIS_SUMMER] }])
   })
 })

@@ -74,7 +74,7 @@ watch(
   () => !input.value.trim(),
   (blank, wasBlank) => {
     if (blank && !wasBlank) {
-      applyDetected({ team: [], pending: [], guesses: [] })
+      applyDetected({ team: [], pending: [], guesses: [], choices: [] })
       loadedEntryId.value = null
     }
   },
@@ -484,6 +484,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     :pending="teamPending"
     :suggested="detected.team"
     :guesses="detected.guesses"
+    :choices="detected.choices"
     @update:team="setTeam"
     @update:pending="setPending"
   />
