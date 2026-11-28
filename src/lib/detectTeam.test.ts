@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answersPending, createDetector, detectTeam, resolveVersions } from './detectTeam'
+import { answersPending, createDetector, detectTeam, lineHeads, resolveVersions } from './detectTeam'
 import aliasesFile from '../data/unitAliases.json'
 import { baseName as baseOf, createAliases, versionOf } from './units'
 import { ALIASES, getUnit, normalize, searchUnits, UNITS } from './units'
@@ -65,7 +65,7 @@ describe('detectTeam', () => {
     expect(team('涅妃‧涅羅（鬼面佛心）>OOOOO')).toEqual([idOf('涅妃‧涅羅（鬼面佛心）')])
     expect(team('マホ（ガルパン）')).toEqual([MAHO_GP])
     // 同時寫了全名和只寫名字：當成同一隻
-    expect(detectTeam('碧（露營）\n碧')).toEqual({ team: [{ id: AOI_CAMP }], pending: [], guesses: [], choices: [] })
+    expect(detectTeam('碧（露營）\n碧')).toEqual({ team: [{ id: AOI_CAMP }], pending: [], guesses: [], choices: [], unknown: [] })
   })
 
   it('treats names without a version as every version', () => {
@@ -82,8 +82,8 @@ describe('detectTeam', () => {
   })
 
   it('does not take one-character names out of ordinary words', () => {
-    expect(detectTeam('單純的打法，霞光')).toEqual({ team: [], pending: [], guesses: [], choices: [] })
-    expect(detectTeam('全自動打法:OOXXX auto on set')).toEqual({ team: [], pending: [], guesses: [], choices: [] })
+    expect(detectTeam('單純的打法，霞光')).toEqual({ team: [], pending: [], guesses: [], choices: [], unknown: [] })
+    expect(detectTeam('全自動打法:OOXXX auto on set')).toEqual({ team: [], pending: [], guesses: [], choices: [], unknown: [] })
   })
 
   // 用自己的別名表測，unitAliases.json 之後怎麼改都不影響
@@ -224,5 +224,46 @@ describe('choices', () => {
     const result = detectTeam('厄莉絲\n真步（探險家）')
     expect(result.team.map((m) => m.id)).toContain(ERIS_SUMMER)
     expect(result.choices).toEqual([{ name: '厄莉絲', candidates: [ERIS, ERIS_SUMMER] }])
+  })
+})
+
+describe('unknown names', () => {
+  const sample = `TP 9.0+
+
+戰鬥開始Auto off（oooox）
+　 115 真雪 → oxxox（沙貓、真雪 off）
+★ 109 跳秒時Auto on
+　     菫（Auto）→ ooooo
+　 100 沙貓 → ooxxo
+★ 016 沙貓（斷1技）
+　 002 泳菜 → ooooo
+
+#註1：016沙貓越快越好`
+
+  it('takes the name at the start of each timeline line', () => {
+    expect(lineHeads(sample)).toEqual(['真雪', '跳秒時', '菫', '沙貓', '泳菜'])
+  })
+
+  it('reports only the names that match no character', () => {
+    const detect = createDetector(UNITS, () => [])
+    const unknown = detect('1:10 沙貓 → ooooo\n1:00 凱留 → oxooo').unknown
+    expect(unknown).toEqual(['沙貓'])
+  })
+})
+
+describe('unknown names with letters', () => {
+  const sample = `戰鬥開始Auto on（oxoox）
+122 伊利亞 → oxoxx（伊利亞 off）
+042 Boss → oxooo（霸黑 on，α花 off），Auto on
+018 菫 → Auto on
+017 α花（Auto）→ ooooo（伊利亞、α花 on）
+012 伊利亞 → oooxo（伊利亞 off），Auto off`
+
+  it('keeps names that start with a letter and skips words with no kanji or kana', () => {
+    expect(lineHeads(sample)).toEqual(['伊利亞', '菫', 'α花'])
+  })
+
+  it('reports α花 when nothing matches it', () => {
+    expect(detectTeam(sample).unknown).toEqual(['α花'])
   })
 })

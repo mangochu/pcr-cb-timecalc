@@ -17,6 +17,7 @@ import TeamPicker from './components/TeamPicker.vue'
 import { encodeTeam, type TeamMember } from './lib/units'
 import { detectTeam, type DetectedTeam, type PendingChoice } from './lib/detectTeam'
 import { useSettings } from './composables/useSettings'
+import { buildReport, sendReport } from './lib/nameReport'
 import type { OcrPanelState } from './ocr/protocol'
 
 type MobileView = 'input' | 'output' | 'both'
@@ -74,12 +75,12 @@ watch(
   () => !input.value.trim(),
   (blank, wasBlank) => {
     if (blank && !wasBlank) {
-      applyDetected({ team: [], pending: [], guesses: [], choices: [] })
+      applyDetected({ team: [], pending: [], guesses: [], choices: [], unknown: [] })
       loadedEntryId.value = null
     }
   },
 )
-const { theme, fontSize, colorTime, colorOps, star6ByDefault } = useSettings()
+const { theme, fontSize, colorTime, colorOps, star6ByDefault, reportNames } = useSettings()
 const settingsDialog = ref<InstanceType<typeof SettingsDialog>>()
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
 const mobileView = useStorage<MobileView>('mobileView', 'output')
@@ -170,6 +171,10 @@ function showToast(msg: string) {
 
 function saveToHistory(title?: string, how?: { replaceId?: string; asNew?: boolean }): string | undefined {
   if (!result.value || remaining.value === null || !canSave.value) return
+  if (reportNames.value) {
+    const report = buildReport(detected.value, team.value)
+    if (report) sendReport(report)
+  }
   return history.save(
     {
       title,
@@ -524,6 +529,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     v-model:color-time="colorTime"
     v-model:color-ops="colorOps"
     v-model:star6-by-default="star6ByDefault"
+    v-model:report-names="reportNames"
   />
   <ExportDialog ref="exportDialog" :entries="historyEntries" @toast="showToast" />
   <ImportDialog ref="importDialog" :count="historyEntries.length" :has="history.has" @import="onImport" />

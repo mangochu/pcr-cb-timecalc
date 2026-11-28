@@ -3,12 +3,15 @@ import { ref } from 'vue'
 import type { FontSize, Theme } from '../composables/useSettings'
 import { closeOnBackdrop } from '../lib/dialog'
 import ChangelogDialog from './ChangelogDialog.vue'
+import PrivacyDialog from './PrivacyDialog.vue'
+import { REPORT_URL } from '../config'
 
 const theme = defineModel<Theme>('theme', { required: true })
 const fontSize = defineModel<FontSize>('fontSize', { required: true })
 const colorTime = defineModel<boolean>('colorTime', { required: true })
 const colorOps = defineModel<boolean>('colorOps', { required: true })
 const star6ByDefault = defineModel<boolean>('star6ByDefault', { required: true })
+const reportNames = defineModel<boolean>('reportNames', { required: true })
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'system', label: '跟隨系統' },
@@ -24,6 +27,7 @@ const FONT_SIZES: { value: FontSize; label: string }[] = [
 const dialog = ref<HTMLDialogElement>()
 defineExpose({ open: () => dialog.value?.showModal() })
 const changelog = ref<InstanceType<typeof ChangelogDialog>>()
+const privacy = ref<InstanceType<typeof PrivacyDialog>>()
 
 const REPO_URL = 'https://github.com/mangochu/pcr-cb-timecalc'
 const version = __APP_VERSION__
@@ -100,8 +104,18 @@ const buildTime = new Intl.DateTimeFormat('zh-TW', {
         </label>
       </fieldset>
 
+      <fieldset v-if="REPORT_URL" class="settings-section">
+        <legend>協助改善</legend>
+        <label class="checkbox">
+          <input v-model="reportNames" type="checkbox" />
+          回報沒認出的角色名
+        </label>
+        <p class="settings-hint">匿名送出認不出的名字和你選的角色，用來增加暱稱。</p>
+      </fieldset>
+
       <div class="settings-footer">
         <button type="button" class="ghost" @click="changelog?.open()">功能更新紀錄</button>
+        <button type="button" class="ghost" @click="privacy?.open()">隱私與聲明</button>
         <a class="link-button" :href="REPO_URL" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path
@@ -121,5 +135,6 @@ const buildTime = new Intl.DateTimeFormat('zh-TW', {
     </div>
     <!-- 疊在設定上面開，關掉後回到設定 -->
     <ChangelogDialog ref="changelog" />
+    <PrivacyDialog ref="privacy" />
   </dialog>
 </template>

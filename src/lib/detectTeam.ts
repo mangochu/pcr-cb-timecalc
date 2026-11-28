@@ -9,6 +9,7 @@
 // 都對不到時再依讀音比對，同音的別字（「伊利亞」→「伊莉亞」）也認得出來。
 
 import readingsFile from '../data/readings.json'
+import { classifyLines, TIME_LINE_RE } from './timeline'
 import { ALIASES, baseName, normalize, TEAM_SIZE, UNITS, type TeamMember, type Unit } from './units'
 
 /** 只寫名字、對到好幾個版本，要使用者選的角色 */
@@ -29,6 +30,11 @@ export interface DetectedTeam {
    * 使用者把選好（或選錯）的版本移除時，用來把「選是哪個版本」放回來
    */
   choices: PendingChoice[]
+  /**
+   * 時間軸每一行開頭像名字、但哪個角色都對不到的寫法（「沙貓」），
+   * 使用者手動選了角色時一起回報，用來增加暱稱
+   */
+  unknown: string[]
 }
 
 /** 名字中間的分隔：「涅妃‧涅羅」、「ネフィ＝ネラ」 */
@@ -203,6 +209,39 @@ function findMentions(text: string, match: Matcher): Mention[] {
     .sort((a, b) => a.first - b.first)
 }
 
+/** 行首的標記、箭頭、括號，名字前面可能有 */
+const LINE_LEAD = /^[\s★☆*＊※>＞→⇒➡\-(（【「]+/
+/**
+ * 名字：連續的文字（漢字、假名，也可以有「α花」這種希臘、英文字母），中間可以有分隔符號、＆。
+ * 至少要有一個漢字或假名，「Boss」這種不算；結尾黏著的英文拿掉（「跳秒時Auto」→「跳秒時」）
+ */
+const NAME_HEAD = /^[\p{L}ー‧・＝=＆&]+/u
+const TRAILING_LATIN = /[A-Za-z]+$/
+const HAS_CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
+/** 「戰鬥開始」這類不是名字的開頭 */
+const NOT_NAME = /^(?:戰鬥開始|战斗开始|開場|开场|開局|开局)/
+/** 回報上限：名字長度、每份時間軸幾個 */
+const MAX_UNKNOWN_LENGTH = 12
+const MAX_UNKNOWN = 10
+
+/**
+ * 時間軸每一行（時間後面）開頭的名字，通常就是要放 UB 的角色：「0:15 真雪 → oxoxo」的「真雪」。
+ * 只看主要時間軸區段，前後的說明不算
+ */
+export function lineHeads(text: string): string[] {
+  const lines = text.split(/\r?\n/)
+  const kinds = classifyLines(lines)
+  const heads: string[] = []
+  lines.forEach((line, i) => {
+    if (kinds[i] === 'other') return
+    const m = kinds[i] === 'time' ? line.match(TIME_LINE_RE) : null
+    const rest = (m ? line.slice(m[0].length) : line).replace(LINE_LEAD, '')
+    const head = rest.match(NAME_HEAD)?.[0].replace(TRAILING_LATIN, '')
+    if (head && HAS_CJK.test(head) && !NOT_NAME.test(head) && [...head].length <= MAX_UNKNOWN_LENGTH && !heads.includes(head)) heads.push(head)
+  })
+  return heads
+}
+
 /** 窮舉組合的上限，超過就不猜（正常時間軸遠遠不到） */
 const MAX_COMBINATIONS = 20000
 
@@ -306,7 +345,10 @@ export function createDetector(
       if (pick !== undefined) team.push({ id: pick })
       else pending.push(choice)
     })
-    return { team, pending, guesses: mentions.flatMap((m) => m.guesses), choices }
+    const unknown = lineHeads(text)
+      .filter((head) => !match(head))
+      .slice(0, MAX_UNKNOWN)
+    return { team, pending, guesses: mentions.flatMap((m) => m.guesses), choices, unknown }
   }
 }
 
