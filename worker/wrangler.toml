@@ -1,0 +1,14 @@
+# 收集「沒認出的角色名」回報的 API。部署：pnpm worker:deploy
+name = "pcr-cb-timecalc-reports"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pcr-cb-timecalc-reports"
+# wrangler d1 create pcr-cb-timecalc-reports 印出來的 database_id
+database_id = "2d62f13d-2f8e-4272-8f0b-2e8b5841a629"
+
+[vars]
+# 只接受這些網站送來的回報
+ALLOWED_ORIGINS = "https://mangochu.github.io,http://localhost:5173"

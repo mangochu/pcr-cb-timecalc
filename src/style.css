@@ -1395,7 +1395,7 @@ textarea,
 
 .settings-footer {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
@@ -1459,6 +1459,17 @@ textarea,
   display: grid;
   gap: 4px;
   font-size: 0.9rem;
+}
+
+/* 隱私與聲明：沿用功能更新紀錄的版面，標題用一般字體 */
+.privacy h3 {
+  font-family: inherit;
+}
+
+.privacy p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
 }
 
 /* 還沒有時間軸時的引導：換算結果位置的提示卡 */

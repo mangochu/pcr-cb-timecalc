@@ -10,6 +10,9 @@ export type FontSize = 'small' | 'medium' | 'large'
  */
 export const star6ByDefault = useStorage('star6ByDefault', true)
 
+/** 存紀錄時匿名回報沒認出的角色名（見 lib/nameReport.ts） */
+export const reportNames = useStorage('reportNames', true)
+
 /**
  * 使用者設定：外觀、時間軸字體大小、換算結果上色。
  * 外觀和字體寫在 <html> 的 data-theme / data-font 上，由 CSS 決定配色與 --tl-font。
@@ -29,5 +32,5 @@ export function useSettings() {
     else root.dataset.font = fontSize.value
   })
 
-  return { theme, fontSize, colorTime, colorOps, star6ByDefault }
+  return { theme, fontSize, colorTime, colorOps, star6ByDefault, reportNames }
 }

@@ -10,7 +10,11 @@
     "preview": "vite preview",
     "test": "vitest run",
     "units": "node --disable-warning=ExperimentalWarning scripts/units/generate.ts",
-    "readings": "node --disable-warning=ExperimentalWarning scripts/units/readings-cli.ts"
+    "readings": "node --disable-warning=ExperimentalWarning scripts/units/readings-cli.ts",
+    "reports": "node --disable-warning=ExperimentalWarning scripts/reports.ts",
+    "wrangler": "pnpm dlx wrangler@4",
+    "worker:schema": "pnpm wrangler d1 execute pcr-cb-timecalc-reports --remote --file worker/schema.sql --config worker/wrangler.toml",
+    "worker:deploy": "pnpm wrangler deploy --config worker/wrangler.toml"
   },
   "dependencies": {
     "onnxruntime-web": "^1.31.1",
