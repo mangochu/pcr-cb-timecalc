@@ -44,6 +44,16 @@ function shortNames(u: Unit): string[] {
   return out
 }
 
+/**
+ * 這隻角色是不是待選的答案：在候選裡，或名字（去掉版本）跟待選的名字一樣。
+ * 只看候選不夠：待選存在瀏覽器裡，角色資料更新後（例如新角色有了中文名）候選會過時
+ */
+export function answersPending(unit: Unit, choice: PendingChoice): boolean {
+  if (choice.candidates.includes(unit.id)) return true
+  const name = normalize(choice.name)
+  return shortNames(unit).some((n) => normalize(n) === name)
+}
+
 /** 名稱 → 候選角色。全名（含版本）只對到自己；只寫名字的對到同名的每個版本 */
 function buildDictionary(units: Unit[], aliases: AliasesOf): Map<string, number[]> {
   const dict = new Map<string, Set<number>>()

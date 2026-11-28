@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createDetector, detectTeam, resolveVersions } from './detectTeam'
-import { UNITS } from './units'
+import { answersPending, createDetector, detectTeam, resolveVersions } from './detectTeam'
+import { getUnit, UNITS } from './units'
 
 const team = (text: string) => detectTeam(text).team.map((m) => m.id)
 const pending = (text: string) => detectTeam(text).pending
@@ -114,5 +114,19 @@ describe('resolveVersions', () => {
       undefined,
       3,
     ])
+  })
+})
+
+describe('answersPending', () => {
+  // 待選存在瀏覽器裡，候選可能是舊資料算的（可璃亞（夏日）那時還沒有中文名，不在候選裡）
+  const stale = { name: '可璃亞', candidates: [idOf('可璃亞（墮落）'), idOf('可璃亞（女武神）')] }
+
+  it('accepts candidates and any version with the same name', () => {
+    expect(answersPending(getUnit(idOf('可璃亞（墮落）'))!, stale)).toBe(true)
+    expect(answersPending(getUnit(idOf('可璃亞（夏日）'))!, stale)).toBe(true)
+  })
+
+  it('rejects other characters', () => {
+    expect(answersPending(getUnit(idOf('志那都'))!, stale)).toBe(false)
   })
 })

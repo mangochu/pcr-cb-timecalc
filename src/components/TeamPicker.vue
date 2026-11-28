@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { closeOnBackdrop } from '../lib/dialog'
-import type { PendingChoice } from '../lib/detectTeam'
+import { answersPending, type PendingChoice } from '../lib/detectTeam'
 import {
   displayName,
   ELEMENTS,
@@ -87,11 +87,15 @@ function toggle(unit: Unit) {
   else if (!full.value) team.value = [...team.value, { id: unit.id }]
 }
 
-const resolvesPending = (id: number) => pending.value.some((p) => p.candidates.includes(id))
+const answers = (id: number, p: PendingChoice) => {
+  const unit = getUnit(id)
+  return unit ? answersPending(unit, p) : p.candidates.includes(id)
+}
+const resolvesPending = (id: number) => pending.value.some((p) => answers(id, p))
 
 /** 選定待選角色的版本（從版本列或清單選都算）：加進隊伍、拿掉待選 */
 function choose(id: number) {
-  pending.value = pending.value.filter((p) => !p.candidates.includes(id))
+  pending.value = pending.value.filter((p) => !answers(id, p))
   if (!selected.value.has(id)) team.value = [...team.value, { id }]
 }
 

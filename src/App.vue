@@ -67,6 +67,15 @@ watch(
   },
   { immediate: true },
 )
+
+// 清空時間軸（按清空或全部刪掉）時隊伍也清空，手動改過的也一樣；
+// 只在「有內容 → 空白」的那一刻清，重新整理頁面不會把單獨挑好的隊伍清掉
+watch(
+  () => !input.value.trim(),
+  (blank, wasBlank) => {
+    if (blank && !wasBlank) applyDetected({ team: [], pending: [] })
+  },
+)
 const { theme, fontSize, colorTime, colorOps } = useSettings()
 const settingsDialog = ref<InstanceType<typeof SettingsDialog>>()
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
