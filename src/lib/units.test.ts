@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { decodeTeam, displayName, encodeTeam, getUnit, iconUrl, normalize, searchUnits, sortByPosition, UNITS } from './units'
+import {
+  decodeTeam,
+  displayName,
+  encodeTeam,
+  getUnit,
+  iconUrl,
+  normalize,
+  positionOf,
+  searchUnits,
+  sortByPosition,
+  UNITS,
+} from './units'
 
 // 用真的角色資料測：ヒヨリ 200、ペコリーヌ 155、キャル 750、ユイ 800
 const HIYORI = 100101
@@ -49,6 +60,17 @@ describe('iconUrl', () => {
     expect(iconUrl(unit, true)).toMatch(/units\/icons\/100131\.webp$/)
     expect(iconUrl({ ...unit, icons: [3, 6] }, true)).toMatch(/units\/icons\/100161\.webp$/)
     expect(iconUrl({ ...unit, icons: [] })).toBeNull()
+  })
+})
+
+describe('positionOf', () => {
+  it('splits front, middle and back line at 300 and 600', () => {
+    expect(positionOf({ range: 155 })).toBe('front') // ペコリーヌ
+    expect(positionOf({ range: 299 })).toBe('front')
+    expect(positionOf({ range: 300 })).toBe('middle')
+    expect(positionOf({ range: 599 })).toBe('middle')
+    expect(positionOf({ range: 600 })).toBe('back')
+    expect(positionOf(getUnit(YUI)!)).toBe('back')
   })
 })
 

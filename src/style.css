@@ -1680,6 +1680,34 @@ textarea,
 }
 
 
+/* 選角篩選：屬性、前中後衛 */
+.unit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: -8px;
+}
+
+.filter-group {
+  flex: 6 1 240px;
+}
+
+.filter-group + .filter-group {
+  flex: 4 1 170px;
+}
+
+.filter-group button {
+  padding: 4px 10px;
+  font-size: 0.85rem;
+}
+
+/* 選中的屬性用該屬性的顏色 */
+.segmented .element-filter[aria-pressed='true'] {
+  background: var(--element);
+  border-color: var(--element);
+  color: #fff;
+}
+
 .unit-grid-empty {
   grid-column: 1 / -1;
   padding: 12px;

@@ -4,11 +4,15 @@ import { closeOnBackdrop } from '../lib/dialog'
 import type { PendingChoice } from '../lib/detectTeam'
 import {
   displayName,
+  ELEMENTS,
   getUnit,
+  POSITIONS,
+  positionOf,
   searchUnits,
   sortByPosition,
   TEAM_SIZE,
   UNITS,
+  type Position,
   type TeamMember,
   type Unit,
 } from '../lib/units'
@@ -30,7 +34,20 @@ const query = ref('')
 
 // 角色清單跟遊戲的「位置」排序一樣，前排的在前面
 const sortedUnits = [...UNITS].sort((a, b) => a.range - b.range || a.id - b.id)
-const results = computed(() => searchUnits(query.value, sortedUnits))
+
+// 篩選：屬性、前中後衛，可以跟搜尋一起用；關掉視窗再打開會保留，方便連續選同屬性的角色
+const elementFilter = ref<number | null>(null)
+const positionFilter = ref<Position | null>(null)
+const ELEMENT_OPTIONS = Object.entries(ELEMENTS).map(([value, e]) => ({ value: Number(value), ...e }))
+const filteredUnits = computed(() =>
+  sortedUnits.filter(
+    (u) =>
+      (elementFilter.value === null || u.element === elementFilter.value) &&
+      (positionFilter.value === null || positionOf(u) === positionFilter.value),
+  ),
+)
+const filtering = computed(() => elementFilter.value !== null || positionFilter.value !== null)
+const results = computed(() => searchUnits(query.value, filteredUnits.value))
 // 待選版本的角色也佔一個位置
 const used = computed(() => team.value.length + pending.value.length)
 const full = computed(() => used.value >= TEAM_SIZE)
@@ -186,6 +203,35 @@ const nameOf = (id: number) => {
         @keydown.enter.prevent="pickFirst"
       />
 
+      <div class="unit-filters">
+        <div class="segmented filter-group" role="group" aria-label="依屬性篩選">
+          <button type="button" :aria-pressed="elementFilter === null" @click="elementFilter = null">全部</button>
+          <button
+            v-for="e in ELEMENT_OPTIONS"
+            :key="e.value"
+            type="button"
+            class="element-filter"
+            :style="{ '--element': e.color }"
+            :aria-pressed="elementFilter === e.value"
+            @click="elementFilter = elementFilter === e.value ? null : e.value"
+          >
+            {{ e.name }}
+          </button>
+        </div>
+        <div class="segmented filter-group" role="group" aria-label="依位置篩選">
+          <button type="button" :aria-pressed="positionFilter === null" @click="positionFilter = null">全部</button>
+          <button
+            v-for="p in POSITIONS"
+            :key="p.value"
+            type="button"
+            :aria-pressed="positionFilter === p.value"
+            @click="positionFilter = positionFilter === p.value ? null : p.value"
+          >
+            {{ p.label }}
+          </button>
+        </div>
+      </div>
+
       <ul class="unit-grid" aria-label="角色清單">
         <li v-for="unit in results" :key="unit.id">
           <button
@@ -200,7 +246,17 @@ const nameOf = (id: number) => {
             <span class="unit-option-name">{{ displayName(unit) }}</span>
           </button>
         </li>
-        <li v-if="!results.length" class="muted unit-grid-empty">找不到符合的角色</li>
+        <li v-if="!results.length" class="muted unit-grid-empty">
+          找不到符合的角色
+          <button
+            v-if="filtering"
+            type="button"
+            class="ghost"
+            @click="(elementFilter = null), (positionFilter = null)"
+          >
+            清除篩選
+          </button>
+        </li>
       </ul>
 
       <div class="dialog-actions">

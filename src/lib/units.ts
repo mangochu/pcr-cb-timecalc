@@ -34,6 +34,21 @@ export interface TeamMember {
 
 export const TEAM_SIZE = 5
 
+export type Position = 'front' | 'middle' | 'back'
+
+/** 前衛／中衛／後衛，依站位值分：300 以下前衛、600 以下中衛、其餘後衛（遊戲內的分法） */
+export const POSITIONS: { value: Position; label: string }[] = [
+  { value: 'front', label: '前衛' },
+  { value: 'middle', label: '中衛' },
+  { value: 'back', label: '後衛' },
+]
+
+export function positionOf(unit: Pick<Unit, 'range'>): Position {
+  if (unit.range < 300) return 'front'
+  if (unit.range < 600) return 'middle'
+  return 'back'
+}
+
 export const UNITS: Unit[] = unitsFile.units
 const ALIASES: Record<string, string[]> = aliasesFile
 const BY_ID = new Map(UNITS.map((u) => [u.id, u]))
