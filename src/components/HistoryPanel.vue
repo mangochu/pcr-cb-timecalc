@@ -7,6 +7,8 @@ import TeamIcons from './TeamIcons.vue'
 
 /** 拖曳排序後直接更新紀錄順序 */
 const entries = defineModel<HistoryEntry[]>('entries', { required: true })
+/** 目前編輯中的紀錄（載入或剛存的），在列表裡標出來 */
+defineProps<{ currentId?: string | null }>()
 const emit = defineEmits<{ load: [entry: HistoryEntry]; remove: [id: string]; clear: []; export: []; import: [] }>()
 
 // 24 小時制比「下午05:38」短，紀錄列才放得下
@@ -84,7 +86,7 @@ async function focusRenameButton(id: string) {
       ghost-class="history-ghost"
       chosen-class="history-chosen"
     >
-      <li v-for="(e, i) in entries" :key="e.id">
+      <li v-for="(e, i) in entries" :key="e.id" :class="{ current: e.id === currentId }">
         <button
           type="button"
           class="drag-handle"
@@ -115,11 +117,18 @@ async function focusRenameButton(id: string) {
           </span>
         </div>
         <!-- 上面是存檔時間，中間是秒數＋名稱，有隊伍的再加一排小頭像 -->
-        <button v-else type="button" class="history-main" @click="emit('load', e)">
+        <button
+          v-else
+          type="button"
+          class="history-main"
+          :aria-current="e.id === currentId ? 'true' : undefined"
+          @click="emit('load', e)"
+        >
           <span class="history-date">{{ dateFormat.format(e.savedAt) }}</span>
           <span class="history-line">
             <span class="history-time">{{ formatTime(e.remaining) }}</span>
             <span class="history-title">{{ e.title || '（未命名）' }}</span>
+            <span v-if="e.id === currentId" class="history-current">編輯中</span>
           </span>
           <TeamIcons v-if="e.team?.length" :team="e.team" />
         </button>

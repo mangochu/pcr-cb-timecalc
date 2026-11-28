@@ -14,7 +14,7 @@ import SettingsDialog from './components/SettingsDialog.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
 import TeamBar from './components/TeamBar.vue'
 import TeamPicker from './components/TeamPicker.vue'
-import type { TeamMember } from './lib/units'
+import { encodeTeam, type TeamMember } from './lib/units'
 import { detectTeam, type DetectedTeam, type PendingChoice } from './lib/detectTeam'
 import { useSettings } from './composables/useSettings'
 import type { OcrPanelState } from './ocr/protocol'
@@ -95,6 +95,13 @@ const saveTitle = ref('')
  */
 const loadedEntryId = useStorage<string | null>('loadedEntry', null)
 const loadedEntry = computed(() => history.get(loadedEntryId.value))
+/** 編輯中的紀錄有沒有沒存的修改（時間軸、秒數、隊伍） */
+const loadedEntryChanged = computed(() => {
+  const e = loadedEntry.value
+  if (!e) return false
+  const teamKey = (t: TeamMember[] | undefined) => (t?.length ? encodeTeam(t).join() : '')
+  return e.input !== input.value || e.remaining !== remaining.value || teamKey(e.team) !== teamKey(team.value)
+})
 const ocrPanel = ref<InstanceType<typeof OcrPanel>>()
 const ocrState = ref<OcrPanelState>('idle')
 const inputBox = ref<HTMLTextAreaElement>()
@@ -261,6 +268,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
   <aside class="drawer" :class="{ open: drawerOpen }" aria-label="紀錄" :inert="!drawerOpen ? true : undefined">
     <HistoryPanel
       v-model:entries="historyEntries"
+      :current-id="loadedEntryId"
       @load="loadEntry"
       @remove="history.remove"
       @clear="history.clear"
@@ -422,6 +430,16 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
         <div class="editor editor-input" :class="{ expanded: expanded === 'input' }">
           <div class="editor-head">
             <h2>完整時間軸（1:30）</h2>
+            <button
+              v-if="loadedEntry"
+              type="button"
+              class="current-record"
+              :title="`編輯中的紀錄：${loadedEntry.title}${loadedEntryChanged ? '（有還沒存的修改）' : ''}，點一下打開紀錄`"
+              @click="openDrawer"
+            >
+              <span class="current-record-title">{{ loadedEntry.title }}</span>
+              <span v-if="loadedEntryChanged" class="current-record-dirty">未儲存</span>
+            </button>
             <span class="actions">
               <button type="button" class="ghost" :disabled="!input" @click="input = ''">清空</button>
               <ExpandButton :expanded="expanded === 'input'" label="完整時間軸" @toggle="toggleExpand('input')" />

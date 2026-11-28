@@ -921,6 +921,52 @@ kbd {
   border-radius: 8px;
 }
 
+/* 編輯中的紀錄：底色和左邊框標出來 */
+.history li.current {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.history-current {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.7rem;
+  line-height: 1.6;
+}
+
+/* 時間軸標題旁：目前編輯的是哪一筆紀錄，點一下打開紀錄 */
+.current-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* 寬度從 0 起算、最多到標題全長：空間不夠時縮短截斷，不會把旁邊的按鈕擠到下一行 */
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: max-content;
+  margin-right: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+.current-record-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.current-record-dirty {
+  flex: none;
+  color: var(--changed);
+  font-size: 0.72rem;
+}
+
 /* 重新命名中：外觀跟原本那列一樣，標題換成輸入框 */
 .history-main.editing {
   border: 1px solid var(--accent);
