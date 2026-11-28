@@ -33,17 +33,31 @@ export function useHistory() {
 
   /**
    * 沒給標題時沿用同一份時間軸存過的標題，避免複製時把自訂標題蓋掉。
-   * 同一份時間軸＋同樣秒數已經存過就原地更新，保留使用者排好的順序；新的放最上面
+   * replaceId：覆蓋這一筆（載入紀錄、改過時間軸後覆蓋存檔），位置不變；asNew：一定新增一筆；
+   * 都沒給（複製時自動存）：同一份時間軸＋同樣秒數已經存過就原地更新，保留使用者排好的順序；新的放最上面。
+   * 回傳存好的那筆的 id
    */
-  function save({ title, ...entry }: NewEntry) {
+  function save({ title, ...entry }: NewEntry, how: { replaceId?: string; asNew?: boolean } = {}): string {
     const resolvedTitle = title ?? findTitle(entry.input) ?? defaultTitle(entry.input)
-    const index = entries.value.findIndex((e) => e.input === entry.input && e.remaining === entry.remaining)
+    const same = (e: HistoryEntry) => e.input === entry.input && e.remaining === entry.remaining
+    // asNew：另存新紀錄，內容一樣也新增一筆（例如換個標題留一份）
+    const target = how.asNew
+      ? undefined
+      : how.replaceId && entries.value.some((e) => e.id === how.replaceId)
+        ? how.replaceId
+        : entries.value.find(same)?.id
     const saved = { ...entry, title: resolvedTitle, savedAt: Date.now() }
-    if (index >= 0) {
-      entries.value = entries.value.map((e, i) => (i === index ? { ...saved, id: e.id } : e))
-    } else {
-      entries.value = [{ ...saved, id: crypto.randomUUID() }, ...entries.value].slice(0, MAX_ENTRIES)
+    if (target) {
+      entries.value = entries.value.map((e) => (e.id === target ? { ...saved, id: e.id } : e))
+      return target
     }
+    const id = crypto.randomUUID()
+    entries.value = [{ ...saved, id }, ...entries.value].slice(0, MAX_ENTRIES)
+    return id
+  }
+
+  function get(id: string | null | undefined): HistoryEntry | undefined {
+    return id ? entries.value.find((e) => e.id === id) : undefined
   }
 
   function has(item: Pick<SharedEntry, 'input' | 'remaining'>): boolean {
@@ -75,5 +89,5 @@ export function useHistory() {
     entries.value = []
   }
 
-  return { entries, findTitle, save, has, importEntries, remove, clear }
+  return { entries, findTitle, save, get, has, importEntries, remove, clear }
 }

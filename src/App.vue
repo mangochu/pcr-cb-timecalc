@@ -73,7 +73,10 @@ watch(
 watch(
   () => !input.value.trim(),
   (blank, wasBlank) => {
-    if (blank && !wasBlank) applyDetected({ team: [], pending: [], guesses: [] })
+    if (blank && !wasBlank) {
+      applyDetected({ team: [], pending: [], guesses: [] })
+      loadedEntryId.value = null
+    }
   },
 )
 const { theme, fontSize, colorTime, colorOps, star6ByDefault } = useSettings()
@@ -86,6 +89,12 @@ const toast = ref('')
 const saveDialog = ref<HTMLDialogElement>()
 const saveTitleInput = ref<HTMLInputElement>()
 const saveTitle = ref('')
+/**
+ * 目前的時間軸是從哪一筆紀錄來的（載入或存過），存紀錄時可以覆蓋那一筆。
+ * 換成另一份時間軸（清空、辨識結果取代、全選貼上）就不算了
+ */
+const loadedEntryId = useStorage<string | null>('loadedEntry', null)
+const loadedEntry = computed(() => history.get(loadedEntryId.value))
 const ocrPanel = ref<InstanceType<typeof OcrPanel>>()
 const ocrState = ref<OcrPanelState>('idle')
 const inputBox = ref<HTMLTextAreaElement>()
@@ -152,15 +161,18 @@ function showToast(msg: string) {
   setTimeout(() => (toast.value = ''), 2000)
 }
 
-function saveToHistory(title?: string) {
+function saveToHistory(title?: string, how?: { replaceId?: string; asNew?: boolean }): string | undefined {
   if (!result.value || remaining.value === null || !canSave.value) return
-  history.save({
-    title,
-    remaining: remaining.value,
-    input: input.value,
-    output: result.value.text,
-    ...(team.value.length ? { team: team.value } : {}),
-  })
+  return history.save(
+    {
+      title,
+      remaining: remaining.value,
+      input: input.value,
+      output: result.value.text,
+      ...(team.value.length ? { team: team.value } : {}),
+    },
+    how,
+  )
 }
 
 async function copyResult() {
@@ -176,15 +188,23 @@ async function copyResult() {
 
 async function openSaveDialog() {
   if (!canSave.value) return
-  saveTitle.value = history.findTitle(input.value) ?? defaultTitle(input.value)
+  saveTitle.value = loadedEntry.value?.title ?? history.findTitle(input.value) ?? defaultTitle(input.value)
   saveDialog.value?.showModal()
   await nextTick()
   saveTitleInput.value?.select()
 }
 
-function confirmSave() {
-  saveToHistory(saveTitle.value.trim() || defaultTitle(input.value))
-  showToast('已存入紀錄')
+/**
+ * 有載入的紀錄時：overwrite 覆蓋那一筆，否則另存新的一筆（內容一樣也新增）。
+ * 沒有載入的紀錄：一般儲存，同一份軸＋同秒數已經存過就更新那筆
+ */
+function confirmSave(overwrite: boolean) {
+  const title = saveTitle.value.trim() || defaultTitle(input.value)
+  const loaded = loadedEntry.value
+  const id = saveToHistory(title, loaded ? (overwrite ? { replaceId: loaded.id } : { asNew: true }) : {})
+  if (id) loadedEntryId.value = id
+  saveDialog.value?.close()
+  showToast(loaded && overwrite ? '已覆蓋紀錄' : '已存入紀錄')
 }
 
 const exportDialog = ref<InstanceType<typeof ExportDialog>>()
@@ -197,6 +217,7 @@ function onImport(items: SharedEntry[]) {
 
 function loadEntry(entry: HistoryEntry) {
   input.value = entry.input
+  loadedEntryId.value = entry.id
   remainingText.value = formatTime(entry.remaining)
   // 舊紀錄沒有隊伍：從時間軸帶入，不要留著上一份時間軸的隊伍造成誤會
   if (entry.team?.length) {
@@ -214,6 +235,7 @@ function loadEntry(entry: HistoryEntry) {
 function replaceTimeline(text: string) {
   input.value = text
   applyDetected(detectTeam(text))
+  loadedEntryId.value = null
 }
 
 /** 輸入框是空的或整個選起來時貼上，就是換了一份時間軸 */
@@ -222,7 +244,10 @@ function onInputPaste(event: ClipboardEvent) {
   const replacesAll = !box.value.trim() || (box.selectionStart === 0 && box.selectionEnd === box.value.length)
   if (!replacesAll) return
   // 等 v-model 更新完再帶入
-  setTimeout(() => applyDetected(detectTeam(input.value)))
+  setTimeout(() => {
+    applyDetected(detectTeam(input.value))
+    loadedEntryId.value = null
+  })
 }
 
 function onOcrText(text: string, mode: 'replace' | 'append') {
@@ -475,15 +500,20 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
   <ImportDialog ref="importDialog" :count="historyEntries.length" :has="history.has" @import="onImport" />
 
   <dialog ref="saveDialog" class="dialog" aria-labelledby="save-dialog-title">
-    <form method="dialog" @submit="confirmSave">
+    <form @submit.prevent="confirmSave(!!loadedEntry)">
       <h2 id="save-dialog-title">存入紀錄</h2>
       <label class="field">
         <span class="field-label">標題</span>
         <input ref="saveTitleInput" v-model="saveTitle" class="text-input" placeholder="例如：五王 狂暴 涅妃真穗" />
       </label>
+      <p v-if="loadedEntry" class="settings-hint">目前編輯的是紀錄「{{ loadedEntry.title }}」</p>
       <div class="dialog-actions">
         <button type="button" class="ghost" @click="saveDialog?.close()">取消</button>
-        <button type="submit" class="primary">儲存</button>
+        <template v-if="loadedEntry">
+          <button type="button" class="ghost" @click="confirmSave(false)">另存新紀錄</button>
+          <button type="submit" class="primary">覆蓋原紀錄</button>
+        </template>
+        <button v-else type="submit" class="primary">儲存</button>
       </div>
     </form>
   </dialog>

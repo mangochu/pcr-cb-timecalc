@@ -45,11 +45,11 @@ const summary = computed(() => {
       </span>
       <span v-for="p in pending" :key="`pending-${p.candidates.join()}`" class="team-slot pending">
         <span class="unit-icon placeholder">?</span>
-        <span class="team-slot-name">{{ p.name }}</span>
+        <span class="team-slot-name" :title="p.name">{{ p.name }}</span>
       </span>
       <span v-for="m in sorted" :key="m.id" class="team-slot">
         <UnitIcon :id="m.id" :star6="m.star6" />
-        <span class="team-slot-name">{{ nameOf(m.id) }}</span>
+        <span class="team-slot-name" :title="nameOf(m.id)">{{ nameOf(m.id) }}</span>
       </span>
     </span>
   </button>

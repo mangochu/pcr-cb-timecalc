@@ -22,6 +22,35 @@ describe('useHistory', () => {
     expect(history.findTitle(entry(0).input)).toBe('五王 狂暴')
   })
 
+  it('overwrites the loaded entry in place even after the timeline changed', () => {
+    const history = useHistory()
+    history.clear()
+    const a = history.save({ remaining: 59, input: 'A', output: '', title: '五王' })
+    history.save({ remaining: 59, input: 'B', output: '' })
+    // 載入 A、改了時間軸（變成 A2）再覆蓋：還是同一筆、位置不變
+    const id = history.save({ remaining: 50, input: 'A2', output: 'new', title: '五王 改' }, { replaceId: a })
+    expect(id).toBe(a)
+    expect(history.entries.value.map((e) => [e.input, e.title])).toEqual([['B', 'B'], ['A2', '五王 改']])
+  })
+
+  it('saves a copy as a new entry even when nothing changed', () => {
+    const history = useHistory()
+    history.clear()
+    const a = history.save({ remaining: 59, input: 'A', output: '', title: '五王' })
+    const b = history.save({ remaining: 59, input: 'A', output: '', title: '五王 備份' }, { asNew: true })
+    expect(b).not.toBe(a)
+    expect(history.entries.value.map((e) => e.title)).toEqual(['五王 備份', '五王'])
+  })
+
+  it('saves as a new entry without an id to overwrite', () => {
+    const history = useHistory()
+    history.clear()
+    const a = history.save({ remaining: 59, input: 'A', output: '' })
+    const b = history.save({ remaining: 59, input: 'A2', output: '' })
+    expect(b).not.toBe(a)
+    expect(history.entries.value).toHaveLength(2)
+  })
+
   it('updates an existing entry in place to keep the manual order', () => {
     const history = useHistory()
     history.clear()

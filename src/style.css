@@ -1548,19 +1548,23 @@ textarea,
 
 .team-slot {
   display: grid;
+  /* 第二列是名字：固定兩行高（0.72rem × 行高 1.25 × 2），一行的名字上下置中，長短名字的格子才對得齊 */
+  grid-template-rows: auto minmax(1.8rem, auto);
   justify-items: center;
   align-content: start;
   gap: 2px;
   width: 72px;
 }
 
-/* 名字最多兩行，括號裡的版本名（新年、夏日…）才看得到 */
+/* 名字最多兩行，括號裡的版本名（新年、夏日…）才看得到。
+   兩行高的空間由外層格子（.team-slot、.unit-option 的第二列）保留，名字在裡面上下置中 */
 .team-slot-name,
 .unit-option-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  align-self: center;
   max-width: 100%;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -1686,6 +1690,7 @@ textarea,
 
 .unit-option {
   display: grid;
+  grid-template-rows: auto minmax(1.8rem, auto);
   justify-items: center;
   gap: 2px;
   width: 100%;
@@ -1783,6 +1788,8 @@ textarea,
   }
 
   .team-bar .team-slot {
+    /* 手機版隊伍列不顯示名字，不用留名字的高度 */
+    grid-template-rows: none;
     width: auto;
   }
 

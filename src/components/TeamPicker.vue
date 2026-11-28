@@ -158,7 +158,7 @@ const nameOf = (id: number) => {
               <span class="unit-icon placeholder">?</span>
               <span class="team-slot-x" aria-hidden="true">✕</span>
             </button>
-            <span class="team-slot-name">{{ p.name }}</span>
+            <span class="team-slot-name" :title="p.name">{{ p.name }}</span>
           </li>
           <template v-for="m in sorted" :key="m.id">
             <li class="team-slot">
@@ -166,7 +166,7 @@ const nameOf = (id: number) => {
                 <UnitIcon :id="m.id" :star6="m.star6" />
                 <span class="team-slot-x" aria-hidden="true">✕</span>
               </button>
-              <span class="team-slot-name">{{ nameOf(m.id) }}</span>
+              <span class="team-slot-name" :title="nameOf(m.id)">{{ nameOf(m.id) }}</span>
               <button
                 v-if="getUnit(m.id)?.icons.includes(6)"
                 type="button"
