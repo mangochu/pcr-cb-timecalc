@@ -1,7 +1,7 @@
 import { useStorage } from './useStorage'
 import { convertTimeline } from '../lib/timeline'
 import type { SharedEntry } from '../lib/share'
-import type { TeamMember } from '../lib/units'
+import { encodeTeam, type TeamMember } from '../lib/units'
 
 export interface HistoryEntry {
   id: string
@@ -21,6 +21,18 @@ export const MAX_ENTRIES = 30
 /** 沒填標題時用時間軸的第一行 */
 export function defaultTitle(input: string): string {
   return (input.split(/\r?\n/).find((l) => l.trim()) ?? '').trim().slice(0, 40)
+}
+
+type Comparable = Pick<SharedEntry, 'input' | 'remaining' | 'title' | 'team'>
+
+/**
+ * 匯入時判斷「是不是同一筆」：標題、秒數、時間軸、隊伍都一樣才算。
+ * 只看時間軸和秒數的話，同一份軸換了角色或標題另存的紀錄，匯入時會被當成重複略過
+ */
+function sameEntry(a: Comparable, b: Comparable): boolean {
+  const title = (e: Comparable) => e.title || defaultTitle(e.input)
+  const team = (e: Comparable) => (e.team?.length ? encodeTeam(e.team).join() : '')
+  return a.input === b.input && a.remaining === b.remaining && title(a) === title(b) && team(a) === team(b)
 }
 
 export function useHistory() {
@@ -60,13 +72,14 @@ export function useHistory() {
     return id ? entries.value.find((e) => e.id === id) : undefined
   }
 
-  function has(item: Pick<SharedEntry, 'input' | 'remaining'>): boolean {
-    return entries.value.some((e) => e.input === item.input && e.remaining === item.remaining)
+  /** 紀錄裡已經有一模一樣的（匯入時略過） */
+  function has(item: Comparable): boolean {
+    return entries.value.some((e) => sameEntry(e, item))
   }
 
-  /** 匯入別人分享的紀錄：已經有的（同一份軸＋同秒數）略過，新的依原順序放最上面 */
+  /** 匯入別人分享的紀錄：已經有一模一樣的略過，新的依原順序放最上面 */
   function importEntries(items: SharedEntry[]): { added: number; skipped: number } {
-    const fresh = items.filter((item, i) => !has(item) && items.findIndex((x) => x.input === item.input && x.remaining === item.remaining) === i)
+    const fresh = items.filter((item, i) => !has(item) && items.findIndex((x) => sameEntry(x, item)) === i)
     const now = Date.now()
     const added: HistoryEntry[] = fresh.map((item) => ({
       id: crypto.randomUUID(),

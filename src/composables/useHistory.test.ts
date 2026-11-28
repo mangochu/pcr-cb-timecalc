@@ -70,15 +70,15 @@ describe('useHistory', () => {
     expect(history.entries.value.map((e) => e.input)).toEqual(['D', 'A', 'C', 'B'])
   })
 
-  it('imports shared entries on top, skipping duplicates', () => {
+  it('imports shared entries on top, skipping exact duplicates', () => {
     const history = useHistory()
     history.clear()
     history.save({ remaining: 59, input: 'A', output: '' })
     const result = history.importEntries([
       { title: '新的', remaining: 59, input: '1:30 OOXOO\n0:10 碧>OOOOO' },
-      { title: '重複', remaining: 59, input: 'A' },
+      { title: '', remaining: 59, input: 'A' }, // 跟已經有的一模一樣（沒標題就是第一行）
       { title: '', remaining: 45, input: 'A' },
-      { title: '同一包裡重複', remaining: 45, input: 'A' },
+      { title: '', remaining: 45, input: 'A' }, // 同一包裡重複
     ])
     expect(result).toEqual({ added: 2, skipped: 2 })
     expect(history.entries.value.map((e) => [e.title, e.remaining, e.input])).toEqual([
@@ -88,6 +88,21 @@ describe('useHistory', () => {
     ])
     // 換算結果在匯入時重新計算
     expect(history.entries.value[0].output).toBe('0:59 OOXOO')
+  })
+
+  it('keeps copies that differ only in team or title (save as new, export, import)', () => {
+    const history = useHistory()
+    history.clear()
+    const base = { remaining: 59, input: 'A', output: '' }
+    history.save({ ...base, title: '五王', team: [{ id: 100101 }] })
+    history.save({ ...base, title: '五王', team: [{ id: 100201 }] }, { asNew: true })
+    history.save({ ...base, title: '五王 備份', team: [{ id: 100101 }] }, { asNew: true })
+    const exported = history.entries.value.map(({ title, remaining, input, team }) => ({ title, remaining, input, team }))
+
+    history.clear()
+    expect(history.importEntries(exported)).toEqual({ added: 3, skipped: 0 })
+    // 再匯入一次，全部一模一樣就都略過
+    expect(history.importEntries(exported)).toEqual({ added: 0, skipped: 3 })
   })
 
   it('keeps the team when saving and importing', () => {
