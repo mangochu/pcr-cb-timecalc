@@ -55,14 +55,15 @@ function applyDetected(result: DetectedTeam) {
   teamAuto.value = result.team.length + result.pending.length > 0
 }
 
-// 隊伍是空的，而且時間軸裡出現的角色變了（貼上、辨識、載入新的時間軸）就自動帶入。
-// 只看「出現的角色有沒有變」，所以手動清空隊伍後不會馬上又被填回去；
-// 已經有隊伍就不動，改在選角視窗裡列出來讓使用者自己加
+// 時間軸裡出現的角色變了（貼上、辨識、載入新的時間軸）就自動帶入：
+// - 隊伍是空的，或是之前自動帶入、還沒手動改過的：換成新的（換了時間軸，隊伍跟著換）
+// - 使用者手動改過的隊伍不動，改在選角視窗裡列出來讓使用者自己加
+// 只看「出現的角色有沒有變」，所以手動清空隊伍後不會馬上又被填回去
 watch(
   () => JSON.stringify(detected.value),
   () => {
-    if (team.value.length || teamPending.value.length) return
-    applyDetected(detected.value)
+    const empty = !team.value.length && !teamPending.value.length
+    if (empty || teamAuto.value) applyDetected(detected.value)
   },
   { immediate: true },
 )

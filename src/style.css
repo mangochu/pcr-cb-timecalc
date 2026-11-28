@@ -1019,6 +1019,27 @@ kbd {
   white-space: nowrap;
 }
 
+/* 一排小頭像（紀錄列表、匯入預覽），太小了不標屬性 */
+.team-icons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.team-icons .unit-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.team-icons .unit-icon.placeholder {
+  font-size: 0.7rem;
+}
+
+.team-icons .element-badge {
+  display: none;
+}
+
 .toast {
   position: fixed;
   left: 50%;
@@ -1706,6 +1727,23 @@ textarea,
   background: var(--element);
   border-color: var(--element);
   color: #fff;
+}
+
+.filter-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: -8px 0 0;
+  padding: 6px 10px;
+  border: 1px solid var(--warn-border);
+  border-radius: 8px;
+  background: var(--warn-bg);
+  font-size: 0.85rem;
+}
+
+.filter-hint button {
+  padding: 2px 10px;
 }
 
 .unit-grid-empty {

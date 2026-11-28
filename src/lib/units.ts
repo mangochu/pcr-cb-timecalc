@@ -118,6 +118,18 @@ export function searchUnits(query: string, units: Unit[] = UNITS): Unit[] {
     .map((x) => x.u)
 }
 
+/** 隊伍的主屬性：人數最多的屬性；沒有屬性資料或最多的有兩個以上同票就是 undefined */
+export function mainElement(team: TeamMember[]): number | undefined {
+  const counts = new Map<number, number>()
+  for (const m of team) {
+    const el = getUnit(m.id)?.element
+    if (el) counts.set(el, (counts.get(el) ?? 0) + 1)
+  }
+  const max = Math.max(0, ...counts.values())
+  const top = [...counts].filter(([, n]) => n === max)
+  return top.length === 1 ? top[0][0] : undefined
+}
+
 /**
  * 依遊戲畫面的站位排序：左邊是最後排、右邊是最前排（站位值大的在左）。
  * 不認得的角色（資料比分享來的隊伍舊）放最左邊。

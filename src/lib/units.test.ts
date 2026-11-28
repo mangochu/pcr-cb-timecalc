@@ -5,6 +5,7 @@ import {
   encodeTeam,
   getUnit,
   iconUrl,
+  mainElement,
   normalize,
   positionOf,
   searchUnits,
@@ -71,6 +72,18 @@ describe('positionOf', () => {
     expect(positionOf({ range: 599 })).toBe('middle')
     expect(positionOf({ range: 600 })).toBe('back')
     expect(positionOf(getUnit(YUI)!)).toBe('back')
+  })
+})
+
+describe('mainElement', () => {
+  // ヒヨリ 火、ユイ 光、ペコリーヌ 光、キャル 闇
+  it('returns the most common element', () => {
+    expect(mainElement([{ id: HIYORI }, { id: YUI }, { id: PECO }])).toBe(4)
+  })
+
+  it('returns nothing for an empty team or a tie', () => {
+    expect(mainElement([])).toBeUndefined()
+    expect(mainElement([{ id: HIYORI }, { id: KYARU }])).toBeUndefined()
   })
 })
 

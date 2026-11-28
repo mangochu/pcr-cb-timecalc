@@ -6,6 +6,7 @@ import {
   displayName,
   ELEMENTS,
   getUnit,
+  mainElement,
   POSITIONS,
   positionOf,
   searchUnits,
@@ -48,6 +49,15 @@ const filteredUnits = computed(() =>
 )
 const filtering = computed(() => elementFilter.value !== null || positionFilter.value !== null)
 const results = computed(() => searchUnits(query.value, filteredUnits.value))
+// 搜尋到的角色被篩選擋掉幾隻：自動篩了主屬性時，搜別的屬性的角色才不會以為找不到
+const hiddenMatches = computed(() =>
+  query.value.trim() && filtering.value ? searchUnits(query.value, sortedUnits).length - results.value.length : 0,
+)
+
+function clearFilters() {
+  elementFilter.value = null
+  positionFilter.value = null
+}
 // 待選版本的角色也佔一個位置
 const used = computed(() => team.value.length + pending.value.length)
 const full = computed(() => used.value >= TEAM_SIZE)
@@ -61,6 +71,9 @@ const pendingOptions = computed(() =>
 defineExpose({
   async open() {
     query.value = ''
+    // 隊伍已經有主屬性就先篩那個屬性（隊伍通常同屬性居多）；同票或空隊伍就保留上次的篩選
+    const main = mainElement(team.value)
+    if (main !== undefined && used.value < TEAM_SIZE) elementFilter.value = main
     dialog.value?.showModal()
     await nextTick()
     // 手機上自動聚焦會跳出鍵盤擋住角色清單，只在有滑鼠的裝置自動聚焦
@@ -232,6 +245,11 @@ const nameOf = (id: number) => {
         </div>
       </div>
 
+      <p v-if="hiddenMatches" class="filter-hint" role="status">
+        還有 {{ hiddenMatches }} 隻符合「{{ query.trim() }}」，但不在目前的篩選裡
+        <button type="button" class="ghost" @click="clearFilters">清除篩選</button>
+      </p>
+
       <ul class="unit-grid" aria-label="角色清單">
         <li v-for="unit in results" :key="unit.id">
           <button
@@ -248,14 +266,7 @@ const nameOf = (id: number) => {
         </li>
         <li v-if="!results.length" class="muted unit-grid-empty">
           找不到符合的角色
-          <button
-            v-if="filtering"
-            type="button"
-            class="ghost"
-            @click="(elementFilter = null), (positionFilter = null)"
-          >
-            清除篩選
-          </button>
+          <button v-if="filtering && !hiddenMatches" type="button" class="ghost" @click="clearFilters">清除篩選</button>
         </li>
       </ul>
 
