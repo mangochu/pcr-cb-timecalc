@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { closeOnBackdrop } from '../lib/dialog'
-import { answersPending, type PendingChoice } from '../lib/detectTeam'
+import { answersPending, type PendingChoice, type SoundGuess } from '../lib/detectTeam'
 import {
   displayName,
   ELEMENTS,
@@ -24,7 +24,7 @@ const team = defineModel<TeamMember[]>('team', { required: true })
 /** 只寫名字、分不出版本的角色：在這裡選版本 */
 const pending = defineModel<PendingChoice[]>('pending', { required: true })
 /** 時間軸裡出現的角色，列在最上面方便加入 */
-const props = defineProps<{ suggested?: TeamMember[] }>()
+const props = defineProps<{ suggested?: TeamMember[]; guesses?: SoundGuess[] }>()
 const suggestedUnits = computed(() =>
   (props.suggested ?? []).map((m) => getUnit(m.id)).filter((u): u is Unit => u !== undefined),
 )
@@ -172,6 +172,14 @@ const nameOf = (id: number) => {
           </template>
         </ul>
       </div>
+
+      <p v-if="guesses?.length" class="sound-guess">
+        依讀音推測：
+        <span v-for="g in guesses" :key="g.written" class="sound-guess-item">
+          「{{ g.written }}」→「{{ g.name }}」
+        </span>
+        <span class="sound-guess-note">認錯的話在下面改掉就好</span>
+      </p>
 
       <section
         v-for="p in pendingOptions"

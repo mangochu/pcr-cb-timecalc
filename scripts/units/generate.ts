@@ -1,5 +1,5 @@
 /**
- * 產生角色資料（src/data/units.json）和頭像（public/units/icons/）。
+ * 產生角色資料（src/data/units.json）、讀音表（src/data/readings.json）和頭像（public/units/icons/）。
  *
  * 資料來源：
  * - master.db：https://github.com/Expugn/priconne-database（社群機器人每小時同步遊戲資料）
@@ -20,13 +20,14 @@ import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { formatRatios, locateUnitTable, readElements, readUnitRows } from './locate.ts'
 import { buildUnits, stringifyUnitsFile } from './build.ts'
+import { writeReadingsFile } from './readings.ts'
 import {
-  ALIASES_PATH,
   CACHE_DIR,
   FINGERPRINT_PATH,
   ICON_DIR,
   UNITS_PATH,
   iconId,
+  readAliases,
   type Fingerprint,
   type IconRarity,
   type Unit,
@@ -176,13 +177,14 @@ async function main() {
   const after = stringifyUnitsFile({ versions, units })
   mkdirSync(join(UNITS_PATH, '..'), { recursive: true })
   writeFileSync(UNITS_PATH, after)
-  setOutput('changed', String(before !== after))
+  const readingsChanged = writeReadingsFile()
+  setOutput('changed', String(before !== after || readingsChanged))
 
-  const aliases = readJson<Record<string, string[]>>(ALIASES_PATH) ?? {}
-  const noChinese = units.filter((u) => !u.tw && !aliases[u.id]?.length)
+  const aliases = readAliases()
+  const noChinese = units.filter((u) => !u.tw && !aliases.names[u.jp]?.length)
   console.log(`寫入 ${units.length} 隻角色（台服譯名 ${units.filter((u) => u.tw).length} 隻）`)
   if (noChinese.length) {
-    console.log(`\n沒有中文名的角色（可以在 src/data/unitAliases.json 補暫譯名）：`)
+    console.log(`\n沒有中文名的角色（可以在 src/data/unitAliases.json 的 names 用日文全名補暫譯名）：`)
     for (const u of noChinese) console.log(`  ${u.id} ${u.jp}`)
   }
   const noIcon = units.filter((u) => !u.icons.includes(3))

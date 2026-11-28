@@ -1,5 +1,5 @@
 // 角色資料：名稱、搜尋、依站位排序、頭像網址
-// 資料檔由 scripts/units/generate.ts 產生，不要手改；暫譯名、簡稱寫在 unitAliases.json
+// 資料檔由 scripts/units/generate.ts 產生，不要手改；暫譯名、暱稱寫在 unitAliases.json
 
 import unitsFile from '../data/units.json'
 import aliasesFile from '../data/unitAliases.json'
@@ -50,20 +50,61 @@ export function positionOf(unit: Pick<Unit, 'range'>): Position {
 }
 
 export const UNITS: Unit[] = unitsFile.units
-const ALIASES: Record<string, string[]> = aliasesFile
 const BY_ID = new Map(UNITS.map((u) => [u.id, u]))
 
 export function getUnit(id: number): Unit | undefined {
   return BY_ID.get(id)
 }
 
-export function aliasesOf(id: number): string[] {
-  return ALIASES[id] ?? []
+/** 名稱最後面的版本括號：「碧（露營）」→「碧」 */
+const VERSION_SUFFIX = /[（(]([^（）()]*)[）)]$/
+
+export const baseName = (name: string) => name.replace(VERSION_SUFFIX, '')
+/** 版本名稱：「碧（露營）」→「露營」，沒有版本是 undefined */
+export const versionOf = (name: string) => VERSION_SUFFIX.exec(name)?.[1]
+
+/**
+ * unitAliases.json：
+ * - names：名字 → 暱稱。寫不含版本的名字（「克蕾琪塔」）就套用到每個版本；寫全名（「克蕾琪塔（聖誕節）」）只套用那個版本。
+ *   台服名、日文名都可以；台服還沒有譯名的角色，用日文全名寫暫譯名
+ * - versions：版本名稱 → 其他叫法（「夏日」→「泳裝」），「泳裝豬妹」「聖誕富婆」這類寫法會自動對到那個版本
+ */
+export interface AliasesFile {
+  names: Record<string, string[]>
+  versions: Record<string, string[]>
 }
+
+export interface Aliases {
+  /** 只指這一個版本的叫法（全名寫的暱稱、暫譯名） */
+  exact: (id: number) => string[]
+  /** 時間軸、搜尋會用到的所有叫法：exact、整隻角色的暱稱、「版本＋名字」的組合 */
+  all: (id: number) => string[]
+}
+
+export function createAliases(units: Unit[], file: AliasesFile): Aliases {
+  const named = (name: string | undefined) => (name ? (file.names[name] ?? []) : [])
+  const exact = new Map<number, string[]>()
+  const all = new Map<number, string[]>()
+  for (const u of units) {
+    const own = [...named(u.tw), ...named(u.jp)]
+    const bases = [u.tw, u.jp].filter((n): n is string => !!n && versionOf(n) !== undefined).map(baseName)
+    const nicknames = [...own, ...bases.flatMap(named)]
+    // 「版本＋名字」：夏日凱留、泳裝豬妹、聖誕富婆
+    const version = u.tw ? versionOf(u.tw) : undefined
+    const prefixes = version ? [version, ...(file.versions[version] ?? [])] : []
+    const names = u.tw ? [baseName(u.tw), ...nicknames] : nicknames
+    const combos = prefixes.flatMap((p) => names.map((n) => p + n))
+    exact.set(u.id, own)
+    all.set(u.id, [...new Set([...nicknames, ...combos])])
+  }
+  return { exact: (id) => exact.get(id) ?? [], all: (id) => all.get(id) ?? [] }
+}
+
+export const ALIASES = createAliases(UNITS, aliasesFile)
 
 /** 顯示用名稱：台服正式譯名 → 手動補的暫譯名 → 日文名 */
 export function displayName(unit: Unit): string {
-  return unit.tw ?? aliasesOf(unit.id)[0] ?? unit.jp
+  return unit.tw ?? ALIASES.exact(unit.id)[0] ?? unit.jp
 }
 
 /** 頭像網址；沒有 6 星圖的角色就算選了 6 星也用 3 星圖 */
@@ -92,7 +133,7 @@ const VARIANT_CHARS: Record<string, string> = { 眞: '真' }
 const SEARCH_KEYS = new Map(
   UNITS.map((u) => [
     u.id,
-    { names: [u.jp, u.tw ?? '', ...aliasesOf(u.id)].map(normalize).filter(Boolean), kana: normalize(u.kana) },
+    { names: [u.jp, u.tw ?? '', ...ALIASES.all(u.id)].map(normalize).filter(Boolean), kana: normalize(u.kana) },
   ]),
 )
 

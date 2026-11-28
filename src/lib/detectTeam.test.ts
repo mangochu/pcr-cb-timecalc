@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { answersPending, createDetector, detectTeam, resolveVersions } from './detectTeam'
-import { getUnit, UNITS } from './units'
+import aliasesFile from '../data/unitAliases.json'
+import { baseName as baseOf, createAliases, versionOf } from './units'
+import { ALIASES, getUnit, UNITS } from './units'
+import readings from '../data/readings.json'
 
 const team = (text: string) => detectTeam(text).team.map((m) => m.id)
 const pending = (text: string) => detectTeam(text).pending
@@ -62,7 +65,7 @@ describe('detectTeam', () => {
     expect(team('涅妃‧涅羅（鬼面佛心）>OOOOO')).toEqual([idOf('涅妃‧涅羅（鬼面佛心）')])
     expect(team('マホ（ガルパン）')).toEqual([MAHO_GP])
     // 同時寫了全名和只寫名字：當成同一隻
-    expect(detectTeam('碧（露營）\n碧')).toEqual({ team: [{ id: AOI_CAMP }], pending: [] })
+    expect(detectTeam('碧（露營）\n碧')).toEqual({ team: [{ id: AOI_CAMP }], pending: [], guesses: [] })
   })
 
   it('treats names without a version as every version', () => {
@@ -79,8 +82,8 @@ describe('detectTeam', () => {
   })
 
   it('does not take one-character names out of ordinary words', () => {
-    expect(detectTeam('單純的打法，霞光')).toEqual({ team: [], pending: [] })
-    expect(detectTeam('全自動打法:OOXXX auto on set')).toEqual({ team: [], pending: [] })
+    expect(detectTeam('單純的打法，霞光')).toEqual({ team: [], pending: [], guesses: [] })
+    expect(detectTeam('全自動打法:OOXXX auto on set')).toEqual({ team: [], pending: [], guesses: [] })
   })
 
   // 用自己的別名表測，unitAliases.json 之後怎麼改都不影響
@@ -128,5 +131,76 @@ describe('answersPending', () => {
 
   it('rejects other characters', () => {
     expect(answersPending(getUnit(idOf('志那都'))!, stale)).toBe(false)
+  })
+})
+
+describe('matching by sound', () => {
+  it('recognises homophone spellings and reports them', () => {
+    const result = detectTeam('1:17 伊利亞（新年）>OXXOO')
+    expect(result.team).toEqual([{ id: idOf('伊莉亞（新年）') }])
+    expect(result.guesses).toEqual([{ written: '伊利亞（新年）', name: '伊莉亞（新年）' }])
+    expect(pending('珍琴').map((p) => p.name)).toEqual(['真琴'])
+  })
+
+  it('prefers exact names and reports nothing for them', () => {
+    expect(detectTeam('伊莉亞（新年）').guesses).toEqual([])
+  })
+
+  it('does not guess inside ordinary sentences', () => {
+    // 破音字只取常見讀音（其 qí、紅 hóng），才不會認成吉塔（jí）、宮子（gōng）
+    expect(detectTeam('其他 >OOXXO\n紅字').guesses).toEqual([])
+    // 名字後面接著中文時不比讀音：「依序開大」不是伊緒（yi xu）
+    expect(detectTeam('依序開大\n其他叫法寫在這裡').guesses).toEqual([])
+  })
+})
+
+describe('readings.json', () => {
+  it('covers every character in the names (run pnpm readings after editing unitAliases.json)', () => {
+    const covered = new Set(Object.values(readings).join(''))
+    const names = UNITS.flatMap((u) => [u.tw ?? '', ...ALIASES.all(u.id)]).join('')
+    const missing = [...new Set(names)].filter((c) => /\p{Script=Han}/u.test(c) && !covered.has(c))
+    expect(missing).toEqual([])
+  })
+})
+
+describe('nicknames', () => {
+  // 用自己的別名表測，unitAliases.json 之後怎麼改都不影響
+  const aliases = createAliases(UNITS, {
+    names: { 普蕾西亞: ['豬妹'], 克蕾琪塔: ['富婆'], 伊緒: ['老師'], 璃乃: ['妹妹'], 茜里: ['妹妹'] },
+    versions: { 夏日: ['泳裝'], 聖誕節: ['聖誕'] },
+  })
+  const detect = createDetector(UNITS, aliases.all)
+
+  it('apply to every version of the character', () => {
+    expect(detect('富婆>OOOOO').pending).toEqual([
+      { name: '克蕾琪塔', candidates: [idOf('克蕾琪塔'), idOf('克蕾琪塔（聖誕節）'), idOf('克蕾琪塔（夏日）')].sort() },
+    ])
+  })
+
+  it('combine with version names and their other names', () => {
+    expect(detect('聖誕富婆>OOOOO').team).toEqual([{ id: idOf('克蕾琪塔（聖誕節）') }])
+    expect(detect('泳裝豬妹>OOOOO').team).toEqual([{ id: idOf('普蕾西亞（夏日）') }])
+    expect(detect('夏日豬妹 ub').team).toEqual([{ id: idOf('普蕾西亞（夏日）') }])
+    expect(detect('泳裝凱留').team).toEqual([{ id: idOf('凱留（夏日）') }])
+  })
+
+  it('show the written nickname when it means different characters', () => {
+    const [choice] = detect('妹妹>OOOOO').pending
+    expect(choice.name).toBe('妹妹')
+    expect(answersPending(getUnit(idOf('茜里（天使）'))!, { ...choice, candidates: [] }, aliases.all)).toBe(true)
+  })
+
+  it('are not taken out of ordinary sentences', () => {
+    expect(detect('老師的軸').team).toEqual([])
+    expect(detect('老師>OOOOO').pending[0].name).toBe('伊緒')
+  })
+})
+
+describe('unitAliases.json', () => {
+  it('only names existing characters and versions (catches typos)', () => {
+    const names = new Set(UNITS.flatMap((u) => [u.tw, u.jp]).filter((n): n is string => !!n).flatMap((n) => [n, baseOf(n)]))
+    const versions = new Set(UNITS.map((u) => (u.tw ? versionOf(u.tw) : undefined)))
+    expect(Object.keys(aliasesFile.names).filter((n) => !names.has(n))).toEqual([])
+    expect(Object.keys(aliasesFile.versions).filter((v) => !versions.has(v))).toEqual([])
   })
 })

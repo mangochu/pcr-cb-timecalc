@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = (p: string) => fileURLToPath(new URL(`../../${p}`, import.meta.url))
@@ -5,6 +6,7 @@ const root = (p: string) => fileURLToPath(new URL(`../../${p}`, import.meta.url)
 export const FINGERPRINT_PATH = root('scripts/units/fingerprint.json')
 export const UNITS_PATH = root('src/data/units.json')
 export const ALIASES_PATH = root('src/data/unitAliases.json')
+export const READINGS_PATH = root('src/data/readings.json')
 export const ICON_DIR = root('public/units/icons')
 export const CACHE_DIR = root('.cache/units')
 
@@ -48,3 +50,15 @@ export interface UnitsFile {
 
 /** 頭像檔名用遊戲內的 icon id：3 星是 unit_id + 30、6 星是 unit_id + 60 */
 export const iconId = (unitId: number, rarity: IconRarity) => unitId + rarity * 10
+
+/** src/data/unitAliases.json，格式說明見 src/lib/units.ts 的 AliasesFile */
+export interface AliasesFile {
+  names: Record<string, string[]>
+  versions: Record<string, string[]>
+}
+
+export function readAliases(): AliasesFile {
+  if (!existsSync(ALIASES_PATH)) return { names: {}, versions: {} }
+  const file = JSON.parse(readFileSync(ALIASES_PATH, 'utf8')) as Partial<AliasesFile>
+  return { names: file.names ?? {}, versions: file.versions ?? {} }
+}

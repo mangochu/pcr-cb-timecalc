@@ -1746,6 +1746,24 @@ textarea,
   padding: 2px 10px;
 }
 
+/* 依讀音推測的寫法：跟篩選提示同一種提醒樣式 */
+.sound-guess {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--warn-border);
+  border-radius: 8px;
+  background: var(--warn-bg);
+  font-size: 0.85rem;
+}
+
+.sound-guess-note {
+  color: var(--muted);
+}
+
 .unit-grid-empty {
   grid-column: 1 / -1;
   padding: 12px;

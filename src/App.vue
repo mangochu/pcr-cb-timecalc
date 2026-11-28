@@ -73,7 +73,7 @@ watch(
 watch(
   () => !input.value.trim(),
   (blank, wasBlank) => {
-    if (blank && !wasBlank) applyDetected({ team: [], pending: [] })
+    if (blank && !wasBlank) applyDetected({ team: [], pending: [], guesses: [] })
   },
 )
 const { theme, fontSize, colorTime, colorOps } = useSettings()
@@ -439,6 +439,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     :team="team"
     :pending="teamPending"
     :suggested="detected.team"
+    :guesses="detected.guesses"
     @update:team="setTeam"
     @update:pending="setPending"
   />
