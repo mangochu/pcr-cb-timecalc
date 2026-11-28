@@ -207,8 +207,27 @@ function loadEntry(entry: HistoryEntry) {
   showToast('已載入紀錄')
 }
 
+/**
+ * 整份時間軸換成另一份（辨識結果取代、全選貼上）：隊伍改用新時間軸的角色，手動改過的也一樣。
+ * 只是在原本的時間軸上修改、附加，才保留手動改過的隊伍
+ */
+function replaceTimeline(text: string) {
+  input.value = text
+  applyDetected(detectTeam(text))
+}
+
+/** 輸入框是空的或整個選起來時貼上，就是換了一份時間軸 */
+function onInputPaste(event: ClipboardEvent) {
+  const box = event.target as HTMLTextAreaElement
+  const replacesAll = !box.value.trim() || (box.selectionStart === 0 && box.selectionEnd === box.value.length)
+  if (!replacesAll) return
+  // 等 v-model 更新完再帶入
+  setTimeout(() => applyDetected(detectTeam(input.value)))
+}
+
 function onOcrText(text: string, mode: 'replace' | 'append') {
-  input.value = mode === 'append' && input.value.trim() ? `${input.value.trimEnd()}\n${text}` : text
+  if (mode === 'append' && input.value.trim()) input.value = `${input.value.trimEnd()}\n${text}`
+  else replaceTimeline(text)
   showToast(mode === 'append' ? '已把辨識結果附加到完整時間軸' : '已用辨識結果取代完整時間軸')
 }
 </script>
@@ -383,7 +402,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
               <ExpandButton :expanded="expanded === 'input'" label="完整時間軸" @toggle="toggleExpand('input')" />
             </span>
           </div>
-          <textarea ref="inputBox" v-model="input" spellcheck="false" placeholder="1:30 OOXOO auto off&#10;1:18 涅妃>OOOOO&#10;>眞穗>OOXOO&#10;…" />
+          <textarea ref="inputBox" v-model="input" spellcheck="false" @paste="onInputPaste" placeholder="1:30 OOXOO auto off&#10;1:18 涅妃>OOOOO&#10;>眞穗>OOXOO&#10;…" />
         </div>
         <div class="editor editor-output" :class="{ expanded: expanded === 'output' }">
           <div class="editor-head">
