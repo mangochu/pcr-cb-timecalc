@@ -6,9 +6,11 @@
   "packageManager": "pnpm@12.14.0",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "vue-tsc --noEmit && tsc -p scripts && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "units": "node --disable-warning=ExperimentalWarning scripts/units/generate.ts",
+    "readings": "node --disable-warning=ExperimentalWarning scripts/units/readings-cli.ts"
   },
   "dependencies": {
     "onnxruntime-web": "^1.31.1",
@@ -21,6 +23,9 @@
     "@types/sortablejs": "^1.15.9",
     "@vitejs/plugin-vue": "^6.0.10",
     "@vue/tsconfig": "^0.9.1",
+    "opencc-js": "^1.4.2",
+    "pinyin-pro": "^3.29.5",
+    "sharp": "^0.35.5",
     "typescript": "~5.9",
     "vite": "^8.3.5",
     "vite-plugin-pwa": "^2.0.0",

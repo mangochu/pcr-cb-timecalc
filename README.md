@@ -19,4 +19,18 @@ pnpm test      # 單元測試
 pnpm build     # 打包到 dist/
 ```
 
+### 角色資料
+
+`src/data/units.json`（角色名稱、站位值）和 `public/units/icons/`（頭像）是用腳本產生的，不要手改：
+
+```bash
+pnpm units            # master.db 有更新才重新產生
+pnpm units --force    # 強制重新產生
+```
+
+- GitHub Actions（`.github/workflows/update-units.yml`）每天日本時間 13:15 自動跑一次，資料有變就 commit 到 `main` 並重新部署；結果（新角色、還缺中文名的角色）在該次執行的 Summary 頁面。也可以在 Actions 頁面手動執行
+- 資料來源：[Expugn/priconne-database](https://github.com/Expugn/priconne-database)（日服、台服 master.db）、[redive.estertion.win](https://redive.estertion.win/)（頭像）
+- 新版 master.db 的表名、欄位名都加密過，而且每次更新都會變，腳本是拿 `scripts/units/fingerprint.json`（從最後一版沒加密的資料庫產生）比對內容找出角色表；對不上就會直接失敗，不會寫出錯的資料
+- 台服還沒出的角色沒有正式譯名，暫譯名、簡稱手動寫在 `src/data/unitAliases.json`，格式是 `{ "角色 ID": ["名稱", ...] }`；跑腳本時會列出還沒有中文名的角色
+
 推送到 `main` 後，GitHub Actions（`.github/workflows/deploy.yml`）會自動測試、打包並部署到 GitHub Pages。

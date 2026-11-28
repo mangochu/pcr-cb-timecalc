@@ -12,7 +12,7 @@ const selected = ref<Set<string>>(new Set())
 const code = ref('')
 
 const selectedItems = computed<SharedEntry[]>(() =>
-  props.entries.filter((e) => selected.value.has(e.id)).map(({ title, remaining, input }) => ({ title, remaining, input })),
+  props.entries.filter((e) => selected.value.has(e.id)).map(({ title, remaining, input, team }) => ({ title, remaining, input, team })),
 )
 const allSelected = computed(() => selected.value.size === props.entries.length)
 

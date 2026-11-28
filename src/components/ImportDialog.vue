@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { MAX_ENTRIES } from '../composables/useHistory'
 import { decodeShare, type SharedEntry } from '../lib/share'
 import { formatTime } from '../lib/timeline'
+import TeamIcons from './TeamIcons.vue'
 
 const props = defineProps<{
   /** 目前已有的紀錄數 */
@@ -87,6 +88,7 @@ defineExpose({ open })
           <li v-for="(e, i) in items" :key="i" :class="{ exists: has(e) }">
             <span class="history-time">{{ formatTime(e.remaining) }}</span>
             <span class="pick-title">{{ e.title || '（未命名）' }}</span>
+            <TeamIcons v-if="e.team?.length" :team="e.team" />
             <span v-if="has(e)" class="muted">已存在</span>
           </li>
         </ul>

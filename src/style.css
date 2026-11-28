@@ -1019,6 +1019,27 @@ kbd {
   white-space: nowrap;
 }
 
+/* 一排小頭像（紀錄列表、匯入預覽），太小了不標屬性 */
+.team-icons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.team-icons .unit-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.team-icons .unit-icon.placeholder {
+  font-size: 0.7rem;
+}
+
+.team-icons .element-badge {
+  display: none;
+}
+
 .toast {
   position: fixed;
   left: 50%;
@@ -1473,5 +1494,317 @@ textarea,
 
   .segmented button.hint-pulse {
     box-shadow: none;
+  }
+}
+
+/* 隊伍：頭像依站位排列，左邊後排、右邊前排（同遊戲畫面） */
+.unit-icon {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.unit-icon.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+
+.team-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 16px;
+  text-align: left;
+  white-space: normal;
+  border-radius: var(--radius);
+}
+
+.team-bar-label {
+  display: grid;
+  font-weight: 600;
+}
+
+.team-bar-hint {
+  font-size: 0.75rem;
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.team-slots {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-slot {
+  display: grid;
+  /* 第二列是名字：固定兩行高（0.72rem × 行高 1.25 × 2），一行的名字上下置中，長短名字的格子才對得齊 */
+  grid-template-rows: auto minmax(1.8rem, auto);
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  width: 72px;
+}
+
+/* 名字最多兩行，括號裡的版本名（新年、夏日…）才看得到。
+   兩行高的空間由外層格子（.team-slot、.unit-option 的第二列）保留，名字在裡面上下置中 */
+.team-slot-name,
+.unit-option-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  align-self: center;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+
+.team-bar-hint.auto {
+  color: var(--accent);
+}
+
+.team-bar-hint.pending {
+  color: var(--danger);
+}
+
+/* 待選版本：問號佔位，跟空位區分 */
+.team-slot.pending .unit-icon.placeholder {
+  border-style: solid;
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* 頭像右下角的屬性標記 */
+.unit-icon-wrap {
+  position: relative;
+  display: block;
+}
+
+.element-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--surface);
+  /* 方形，跟紅色圓形的移除 ✕ 區分 */
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.team-suggested {
+  display: grid;
+  gap: 4px;
+}
+
+.team-suggested h3 {
+  margin: 0;
+  font-weight: normal;
+}
+
+/* 時間軸裡的角色：一列就好，不用捲動框 */
+.unit-grid.unit-row {
+  max-height: none;
+  overflow: visible;
+}
+
+.team-current {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.team-current .settings-hint {
+  margin: 0;
+}
+
+.team-slot-remove {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.team-slot-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--surface);
+  font-size: 0.6rem;
+}
+
+.star6-toggle {
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.star6-toggle[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.unit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 4px;
+  max-height: min(45vh, 420px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.unit-option {
+  display: grid;
+  grid-template-rows: auto minmax(1.8rem, auto);
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 4px 2px;
+  white-space: normal;
+  border-color: transparent;
+  background: transparent;
+}
+
+.unit-option[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+
+/* 選角篩選：屬性、前中後衛 */
+.unit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: -8px;
+}
+
+.filter-group {
+  flex: 6 1 240px;
+}
+
+.filter-group + .filter-group {
+  flex: 4 1 170px;
+}
+
+.filter-group button {
+  padding: 4px 10px;
+  font-size: 0.85rem;
+}
+
+/* 選中的屬性用該屬性的顏色 */
+.segmented .element-filter[aria-pressed='true'] {
+  background: var(--element);
+  border-color: var(--element);
+  color: #fff;
+}
+
+.filter-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: -8px 0 0;
+  padding: 6px 10px;
+  border: 1px solid var(--warn-border);
+  border-radius: 8px;
+  background: var(--warn-bg);
+  font-size: 0.85rem;
+}
+
+.filter-hint button {
+  padding: 2px 10px;
+}
+
+/* 依讀音推測的寫法：跟篩選提示同一種提醒樣式 */
+.sound-guess {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--warn-border);
+  border-radius: 8px;
+  background: var(--warn-bg);
+  font-size: 0.85rem;
+}
+
+.sound-guess-note {
+  color: var(--muted);
+}
+
+.unit-grid-empty {
+  grid-column: 1 / -1;
+  padding: 12px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  /* 手機版畫面高度有限：只留頭像，名字看 title／讀屏的說明 */
+  .team-bar {
+    gap: 10px;
+    padding: 6px 12px;
+  }
+
+  .team-bar .team-bar-hint:not(.auto),
+  .team-bar .team-slot-name {
+    display: none;
+  }
+
+  .team-bar .team-slot {
+    /* 手機版隊伍列不顯示名字，不用留名字的高度 */
+    grid-template-rows: none;
+    width: auto;
+  }
+
+  .team-bar .unit-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .team-bar .team-slots {
+    flex: 1;
+    justify-content: space-between;
+    max-width: 260px;
+  }
+
+  .team-current .team-slot {
+    width: 56px;
   }
 }

@@ -3,6 +3,7 @@ import { nextTick, ref } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { defaultTitle, type HistoryEntry } from '../composables/useHistory'
 import { formatTime } from '../lib/timeline'
+import TeamIcons from './TeamIcons.vue'
 
 /** 拖曳排序後直接更新紀錄順序 */
 const entries = defineModel<HistoryEntry[]>('entries', { required: true })
@@ -113,13 +114,14 @@ async function focusRenameButton(id: string) {
             />
           </span>
         </div>
-        <!-- 兩行：上面是存檔時間，下面是秒數＋名稱 -->
+        <!-- 上面是存檔時間，中間是秒數＋名稱，有隊伍的再加一排小頭像 -->
         <button v-else type="button" class="history-main" @click="emit('load', e)">
           <span class="history-date">{{ dateFormat.format(e.savedAt) }}</span>
           <span class="history-line">
             <span class="history-time">{{ formatTime(e.remaining) }}</span>
             <span class="history-title">{{ e.title || '（未命名）' }}</span>
           </span>
+          <TeamIcons v-if="e.team?.length" :team="e.team" />
         </button>
         <button
           type="button"

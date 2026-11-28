@@ -1,12 +1,15 @@
 // 紀錄的匯出／匯入：匯出碼（壓縮後的文字，可直接貼到聊天室）與 JSON 檔
 
 import { FULL_TIME } from './timeline'
+import { decodeTeam, encodeTeam, type TeamMember } from './units'
 
 /** 分享出去的內容；換算結果在匯入時重新計算，所以不放進去 */
 export interface SharedEntry {
   title: string
   remaining: number
   input: string
+  /** 隊伍；舊版匯出的沒有 */
+  team?: TeamMember[]
 }
 
 const CODE_PREFIX = 'PCRTL1.'
@@ -15,11 +18,14 @@ const MAX_ITEMS = 100
 const MAX_INPUT_LENGTH = 20000
 const MAX_TITLE_LENGTH = 100
 
+/** 檔案裡的隊伍跟匯出碼一樣，記成頭像 ID 陣列 */
+type FileItem = Omit<SharedEntry, 'team'> & { team?: number[] }
+
 interface FilePayload {
   app: typeof FILE_APP
   version: 1
   exportedAt: string
-  items: SharedEntry[]
+  items: FileItem[]
 }
 
 async function transform(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
@@ -41,14 +47,17 @@ function fromBase64Url(text: string): Uint8Array {
 
 /** 產生匯出碼：JSON → deflate 壓縮 → base64url */
 export async function encodeShareCode(items: SharedEntry[]): Promise<string> {
-  // 用短欄位名讓匯出碼更短
-  const json = JSON.stringify(items.map((e) => [e.title, e.remaining, e.input]))
+  // 用陣列代替欄位名讓匯出碼更短；隊伍放第 4 個，舊版程式讀到會直接忽略
+  const json = JSON.stringify(
+    items.map((e) => (e.team?.length ? [e.title, e.remaining, e.input, encodeTeam(e.team)] : [e.title, e.remaining, e.input])),
+  )
   const compressed = await transform(new TextEncoder().encode(json), new CompressionStream('deflate-raw'))
   return CODE_PREFIX + toBase64Url(compressed)
 }
 
 export function toShareFile(items: SharedEntry[]): string {
-  const payload: FilePayload = { app: FILE_APP, version: 1, exportedAt: new Date().toISOString(), items }
+  const fileItems = items.map(({ team, ...e }): FileItem => (team?.length ? { ...e, team: encodeTeam(team) } : e))
+  const payload: FilePayload = { app: FILE_APP, version: 1, exportedAt: new Date().toISOString(), items: fileItems }
   return JSON.stringify(payload, null, 2)
 }
 
@@ -56,16 +65,18 @@ function validate(raw: unknown[]): SharedEntry[] {
   if (raw.length === 0) throw new Error('裡面沒有任何紀錄')
   if (raw.length > MAX_ITEMS) throw new Error(`一次最多匯入 ${MAX_ITEMS} 筆`)
   return raw.map((item, i) => {
-    const [title, remaining, input] = Array.isArray(item)
+    const [title, remaining, input, team] = Array.isArray(item)
       ? item
-      : [(item as SharedEntry)?.title, (item as SharedEntry)?.remaining, (item as SharedEntry)?.input]
+      : [(item as FileItem)?.title, (item as FileItem)?.remaining, (item as FileItem)?.input, (item as FileItem)?.team]
     if (typeof input !== 'string' || !input.trim() || input.length > MAX_INPUT_LENGTH) {
       throw new Error(`第 ${i + 1} 筆的時間軸格式不正確`)
     }
     if (!Number.isInteger(remaining) || remaining < 1 || remaining > FULL_TIME) {
       throw new Error(`第 ${i + 1} 筆的秒數不正確`)
     }
-    return { title: typeof title === 'string' ? title.slice(0, MAX_TITLE_LENGTH) : '', remaining, input }
+    const entry: SharedEntry = { title: typeof title === 'string' ? title.slice(0, MAX_TITLE_LENGTH) : '', remaining, input }
+    const decodedTeam = decodeTeam(team)
+    return decodedTeam ? { ...entry, team: decodedTeam } : entry
   })
 }
 

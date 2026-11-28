@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useStorage } from './composables/useStorage'
 import { defaultTitle, useHistory, type HistoryEntry } from './composables/useHistory'
 import { convertTimeline, formatTime, parseTime, FULL_TIME } from './lib/timeline'
@@ -12,6 +12,10 @@ import HighlightedTimeline from './components/HighlightedTimeline.vue'
 import ExpandButton from './components/ExpandButton.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
+import TeamBar from './components/TeamBar.vue'
+import TeamPicker from './components/TeamPicker.vue'
+import type { TeamMember } from './lib/units'
+import { detectTeam, type DetectedTeam, type PendingChoice } from './lib/detectTeam'
 import { useSettings } from './composables/useSettings'
 import type { OcrPanelState } from './ocr/protocol'
 
@@ -25,7 +29,57 @@ const SLIDER_TICKS = [1, 30, 60, 90]
 
 const remainingText = useStorage('remaining', '1:30')
 const input = useStorage('draft', '')
-const { theme, fontSize, colorTime, colorOps } = useSettings()
+const team = useStorage<TeamMember[]>('team', [])
+/** 目前的隊伍是從時間軸自動帶入的（還沒手動改過），隊伍列會標示出來 */
+const teamAuto = useStorage('teamAuto', false)
+/** 時間軸只寫名字、分不出是哪個版本的角色，等使用者在選角視窗選 */
+const teamPending = useStorage<PendingChoice[]>('teamPending', [])
+const teamPicker = ref<InstanceType<typeof TeamPicker>>()
+
+// 時間軸裡出現的角色
+const detected = computed(() => detectTeam(input.value))
+
+function setTeam(next: TeamMember[]) {
+  team.value = next
+  teamAuto.value = false
+}
+
+function setPending(next: PendingChoice[]) {
+  teamPending.value = next
+  teamAuto.value = false
+}
+
+function applyDetected(result: DetectedTeam) {
+  team.value = result.team
+  teamPending.value = result.pending
+  teamAuto.value = result.team.length + result.pending.length > 0
+}
+
+// 時間軸裡出現的角色變了（貼上、辨識、載入新的時間軸）就自動帶入：
+// - 隊伍是空的，或是之前自動帶入、還沒手動改過的：換成新的（換了時間軸，隊伍跟著換）
+// - 使用者手動改過的隊伍不動，改在選角視窗裡列出來讓使用者自己加
+// 只看「出現的角色有沒有變」，所以手動清空隊伍後不會馬上又被填回去
+watch(
+  () => JSON.stringify(detected.value),
+  () => {
+    const empty = !team.value.length && !teamPending.value.length
+    if (empty || teamAuto.value) applyDetected(detected.value)
+  },
+  { immediate: true },
+)
+
+// 清空時間軸（按清空或全部刪掉）時隊伍也清空，手動改過的也一樣；
+// 只在「有內容 → 空白」的那一刻清，重新整理頁面不會把單獨挑好的隊伍清掉
+watch(
+  () => !input.value.trim(),
+  (blank, wasBlank) => {
+    if (blank && !wasBlank) {
+      applyDetected({ team: [], pending: [], guesses: [], choices: [] })
+      loadedEntryId.value = null
+    }
+  },
+)
+const { theme, fontSize, colorTime, colorOps, star6ByDefault } = useSettings()
 const settingsDialog = ref<InstanceType<typeof SettingsDialog>>()
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
 const mobileView = useStorage<MobileView>('mobileView', 'output')
@@ -35,6 +89,12 @@ const toast = ref('')
 const saveDialog = ref<HTMLDialogElement>()
 const saveTitleInput = ref<HTMLInputElement>()
 const saveTitle = ref('')
+/**
+ * 目前的時間軸是從哪一筆紀錄來的（載入或存過），存紀錄時可以覆蓋那一筆。
+ * 換成另一份時間軸（清空、辨識結果取代、全選貼上）就不算了
+ */
+const loadedEntryId = useStorage<string | null>('loadedEntry', null)
+const loadedEntry = computed(() => history.get(loadedEntryId.value))
 const ocrPanel = ref<InstanceType<typeof OcrPanel>>()
 const ocrState = ref<OcrPanelState>('idle')
 const inputBox = ref<HTMLTextAreaElement>()
@@ -101,9 +161,18 @@ function showToast(msg: string) {
   setTimeout(() => (toast.value = ''), 2000)
 }
 
-function saveToHistory(title?: string) {
+function saveToHistory(title?: string, how?: { replaceId?: string; asNew?: boolean }): string | undefined {
   if (!result.value || remaining.value === null || !canSave.value) return
-  history.save({ title, remaining: remaining.value, input: input.value, output: result.value.text })
+  return history.save(
+    {
+      title,
+      remaining: remaining.value,
+      input: input.value,
+      output: result.value.text,
+      ...(team.value.length ? { team: team.value } : {}),
+    },
+    how,
+  )
 }
 
 async function copyResult() {
@@ -119,15 +188,23 @@ async function copyResult() {
 
 async function openSaveDialog() {
   if (!canSave.value) return
-  saveTitle.value = history.findTitle(input.value) ?? defaultTitle(input.value)
+  saveTitle.value = loadedEntry.value?.title ?? history.findTitle(input.value) ?? defaultTitle(input.value)
   saveDialog.value?.showModal()
   await nextTick()
   saveTitleInput.value?.select()
 }
 
-function confirmSave() {
-  saveToHistory(saveTitle.value.trim() || defaultTitle(input.value))
-  showToast('已存入紀錄')
+/**
+ * 有載入的紀錄時：overwrite 覆蓋那一筆，否則另存新的一筆（內容一樣也新增）。
+ * 沒有載入的紀錄：一般儲存，同一份軸＋同秒數已經存過就更新那筆
+ */
+function confirmSave(overwrite: boolean) {
+  const title = saveTitle.value.trim() || defaultTitle(input.value)
+  const loaded = loadedEntry.value
+  const id = saveToHistory(title, loaded ? (overwrite ? { replaceId: loaded.id } : { asNew: true }) : {})
+  if (id) loadedEntryId.value = id
+  saveDialog.value?.close()
+  showToast(loaded && overwrite ? '已覆蓋紀錄' : '已存入紀錄')
 }
 
 const exportDialog = ref<InstanceType<typeof ExportDialog>>()
@@ -140,13 +217,42 @@ function onImport(items: SharedEntry[]) {
 
 function loadEntry(entry: HistoryEntry) {
   input.value = entry.input
+  loadedEntryId.value = entry.id
   remainingText.value = formatTime(entry.remaining)
+  // 舊紀錄沒有隊伍：從時間軸帶入，不要留著上一份時間軸的隊伍造成誤會
+  if (entry.team?.length) {
+    setTeam(entry.team)
+    teamPending.value = []
+  } else applyDetected(detectTeam(entry.input))
   drawerOpen.value = false
   showToast('已載入紀錄')
 }
 
+/**
+ * 整份時間軸換成另一份（辨識結果取代、全選貼上）：隊伍改用新時間軸的角色，手動改過的也一樣。
+ * 只是在原本的時間軸上修改、附加，才保留手動改過的隊伍
+ */
+function replaceTimeline(text: string) {
+  input.value = text
+  applyDetected(detectTeam(text))
+  loadedEntryId.value = null
+}
+
+/** 輸入框是空的或整個選起來時貼上，就是換了一份時間軸 */
+function onInputPaste(event: ClipboardEvent) {
+  const box = event.target as HTMLTextAreaElement
+  const replacesAll = !box.value.trim() || (box.selectionStart === 0 && box.selectionEnd === box.value.length)
+  if (!replacesAll) return
+  // 等 v-model 更新完再帶入
+  setTimeout(() => {
+    applyDetected(detectTeam(input.value))
+    loadedEntryId.value = null
+  })
+}
+
 function onOcrText(text: string, mode: 'replace' | 'append') {
-  input.value = mode === 'append' && input.value.trim() ? `${input.value.trimEnd()}\n${text}` : text
+  if (mode === 'append' && input.value.trim()) input.value = `${input.value.trimEnd()}\n${text}`
+  else replaceTimeline(text)
   showToast(mode === 'append' ? '已把辨識結果附加到完整時間軸' : '已用辨識結果取代完整時間軸')
 }
 </script>
@@ -281,6 +387,8 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
         </p>
       </section>
 
+      <TeamBar :team="team" :pending="teamPending" :auto="teamAuto" @edit="teamPicker?.open()" />
+
       <div v-if="ocrState !== 'idle'" class="ocr-banner" role="status">
         <span class="ocr-banner-text">
           <template v-if="ocrState === 'pending'">截圖辨識結果<strong>尚未套用</strong>到完整時間軸</template>
@@ -319,7 +427,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
               <ExpandButton :expanded="expanded === 'input'" label="完整時間軸" @toggle="toggleExpand('input')" />
             </span>
           </div>
-          <textarea ref="inputBox" v-model="input" spellcheck="false" placeholder="1:30 OOXOO auto off&#10;1:18 涅妃>OOOOO&#10;>眞穗>OOXOO&#10;…" />
+          <textarea ref="inputBox" v-model="input" spellcheck="false" @paste="onInputPaste" placeholder="1:30 OOXOO auto off&#10;1:18 涅妃>OOOOO&#10;>眞穗>OOXOO&#10;…" />
         </div>
         <div class="editor editor-output" :class="{ expanded: expanded === 'output' }">
           <div class="editor-head">
@@ -370,26 +478,43 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
 
   <UpdatePrompt />
 
+  <TeamPicker
+    ref="teamPicker"
+    :team="team"
+    :pending="teamPending"
+    :suggested="detected.team"
+    :guesses="detected.guesses"
+    :choices="detected.choices"
+    @update:team="setTeam"
+    @update:pending="setPending"
+  />
+
   <SettingsDialog
     ref="settingsDialog"
     v-model:theme="theme"
     v-model:font-size="fontSize"
     v-model:color-time="colorTime"
     v-model:color-ops="colorOps"
+    v-model:star6-by-default="star6ByDefault"
   />
   <ExportDialog ref="exportDialog" :entries="historyEntries" @toast="showToast" />
   <ImportDialog ref="importDialog" :count="historyEntries.length" :has="history.has" @import="onImport" />
 
   <dialog ref="saveDialog" class="dialog" aria-labelledby="save-dialog-title">
-    <form method="dialog" @submit="confirmSave">
+    <form @submit.prevent="confirmSave(!!loadedEntry)">
       <h2 id="save-dialog-title">存入紀錄</h2>
       <label class="field">
         <span class="field-label">標題</span>
         <input ref="saveTitleInput" v-model="saveTitle" class="text-input" placeholder="例如：五王 狂暴 涅妃真穗" />
       </label>
+      <p v-if="loadedEntry" class="settings-hint">目前編輯的是紀錄「{{ loadedEntry.title }}」</p>
       <div class="dialog-actions">
         <button type="button" class="ghost" @click="saveDialog?.close()">取消</button>
-        <button type="submit" class="primary">儲存</button>
+        <template v-if="loadedEntry">
+          <button type="button" class="ghost" @click="confirmSave(false)">另存新紀錄</button>
+          <button type="submit" class="primary">覆蓋原紀錄</button>
+        </template>
+        <button v-else type="submit" class="primary">儲存</button>
       </div>
     </form>
   </dialog>

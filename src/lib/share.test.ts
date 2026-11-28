@@ -55,3 +55,27 @@ describe('share code', () => {
     await expect(decodeShare(JSON.stringify({ app: 'pcr-cb-timecalc', version: 1, items: [] }))).rejects.toThrow('沒有任何紀錄')
   })
 })
+
+describe('team in shares', () => {
+  const withTeam: SharedEntry[] = [
+    { ...items[0], team: [{ id: 100101 }, { id: 105801, star6: true }, { id: 106001 }] },
+    items[1],
+  ]
+
+  it('round-trips the team through the share code and the file', async () => {
+    expect(await decodeShare(await encodeShareCode(withTeam))).toEqual(withTeam)
+    expect(await decodeShare(toShareFile(withTeam))).toEqual(withTeam)
+  })
+
+  it('stores each member as one icon id', () => {
+    expect(JSON.parse(toShareFile(withTeam)).items[0].team).toEqual([100131, 105861, 106031])
+  })
+
+  it('keeps the entry but drops a malformed team', async () => {
+    const file = (team: unknown) =>
+      JSON.stringify({ app: 'pcr-cb-timecalc', version: 1, items: [{ title: 'a', remaining: 59, input: '1:30', team }] })
+    for (const bad of ['x', [100132], [100131, 100131], [1, 2, 3], Array(6).fill(100131)]) {
+      expect(await decodeShare(file(bad))).toEqual([{ title: 'a', remaining: 59, input: '1:30' }])
+    }
+  })
+})

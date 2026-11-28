@@ -1,0 +1,313 @@
+// 從時間軸文字找出用到的角色，自動帶入隊伍
+//
+// 戰隊戰時間軸常常只寫名字不寫版本：「厄莉絲（夏日）」寫成「厄莉絲」、「涅妃‧涅羅」寫成「涅妃」。
+// 所以只寫名字時，同名的每個版本都是候選；再用屬性挑：隊伍通常是同一個屬性居多，
+// 選讓同屬性最多的那個版本。還是分不出來（例如火隊寫「日和」，本人、星素、公主都是火）就不猜，
+// 留給使用者選。
+//
+// 自動推出來的寫法：去掉版本括號、名字中間有分隔符號的取前半；其他叫法（暱稱）寫在 unitAliases.json。
+// 都對不到時再依讀音比對，同音的別字（「伊利亞」→「伊莉亞」）也認得出來。
+
+import readingsFile from '../data/readings.json'
+import { ALIASES, baseName, normalize, TEAM_SIZE, UNITS, type TeamMember, type Unit } from './units'
+
+/** 只寫名字、對到好幾個版本，要使用者選的角色 */
+export interface PendingChoice {
+  /** 顯示用的名字（去掉版本） */
+  name: string
+  /** 候選角色 ID，依 ID 排序 */
+  candidates: number[]
+}
+
+export interface DetectedTeam {
+  team: TeamMember[]
+  pending: PendingChoice[]
+  /** 依讀音認出來的寫法 */
+  guesses: SoundGuess[]
+  /**
+   * 時間軸裡所有「只寫名字、有好幾個版本」的角色，包含已經依屬性選好的。
+   * 使用者把選好（或選錯）的版本移除時，用來把「選是哪個版本」放回來
+   */
+  choices: PendingChoice[]
+}
+
+/** 名字中間的分隔：「涅妃‧涅羅」、「ネフィ＝ネラ」 */
+const NAME_SEPARATOR = /[‧・＝=]/
+
+type AliasesOf = (id: number) => string[]
+
+export { baseName }
+
+/** 只寫名字時會用的寫法：去掉版本，以及有分隔符號時的前半 */
+function shortNames(u: Unit): string[] {
+  const out: string[] = []
+  for (const name of [u.jp, u.tw ?? '']) {
+    if (!name) continue
+    const base = baseName(name)
+    out.push(base)
+    const first = base.split(NAME_SEPARATOR)[0]
+    if (first !== base) out.push(first)
+  }
+  return out
+}
+
+/**
+ * 這隻角色是不是待選的答案：在候選裡，或名字（去掉版本）、暱稱跟待選的名字一樣。
+ * 只看候選不夠：待選存在瀏覽器裡，角色資料更新後（例如新角色有了中文名）候選會過時
+ */
+export function answersPending(unit: Unit, choice: PendingChoice, aliases: AliasesOf = ALIASES.all): boolean {
+  if (choice.candidates.includes(unit.id)) return true
+  const name = normalize(choice.name)
+  return [...shortNames(unit), ...aliases(unit.id)].some((n) => normalize(n) === name)
+}
+
+interface Dictionary {
+  /** 名稱 → 候選角色 */
+  ids: Map<string, number[]>
+  /** 只來自暱稱的名稱：「老師」「妹妹」是一般詞，後面接著漢字（「老師的軸」）時不算 */
+  strict: Set<string>
+}
+
+/** 名稱 → 候選角色。全名（含版本）只對到自己；只寫名字、暱稱對到每個版本 */
+function buildDictionary(units: Unit[], aliases: AliasesOf): Dictionary {
+  const dict = new Map<string, Set<number>>()
+  const official = new Set<string>()
+  const add = (name: string, id: number, isOfficial: boolean) => {
+    const key = normalize(name)
+    if (!key) return
+    if (!dict.has(key)) dict.set(key, new Set())
+    dict.get(key)!.add(id)
+    if (isOfficial) official.add(key)
+  }
+  for (const u of units) {
+    for (const n of [u.jp, u.tw ?? '', ...shortNames(u)]) add(n, u.id, true)
+    for (const n of aliases(u.id)) add(n, u.id, false)
+  }
+  return {
+    ids: new Map([...dict].map(([k, ids]) => [k, [...ids].sort((a, b) => a - b)])),
+    strict: new Set([...dict.keys()].filter((k) => !official.has(k))),
+  }
+}
+
+/** 時間軸裡用來分隔角色名的符號：>、空白、冒號、逗號… */
+const TOKEN_SEPARATOR = /[\s>＞<＜:：,，、。;；[\]【】「」『』/／|｜+＋~～=＝*＊!！?？→←]+/
+/** 括號先不拆，「碧（露營）」整段才對得到版本；對不到再拆開（「真穗（第二發）」） */
+const PAREN = /[()（）]+/
+
+const isCjk = (c: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(c)
+
+/**
+ * 一段文字裡的角色名：整段剛好是名字，或開頭是名字、後面接著非名字的東西（「真穗第二發」「碧ub」）。
+ * 只有一個字的名字（碧、霞、純…）和暱稱後面不能再接漢字或假名，
+ * 不然「純粹」會被當成「純」、「老師的軸」會被當成伊緒。
+ */
+function matchToken(token: string, dict: Dictionary, maxKeyLength: number): { ids: number[]; key: string } | undefined {
+  const exact = dict.ids.get(token)
+  if (exact) return { ids: exact, key: token }
+  for (let len = Math.min(token.length - 1, maxKeyLength); len >= 1; len--) {
+    const key = token.slice(0, len)
+    const ids = dict.ids.get(key)
+    if (!ids) continue
+    if ((len === 1 || dict.strict.has(key)) && isCjk(token[len])) continue
+    return { ids, key }
+  }
+  return undefined
+}
+
+/** 讀音表：讀音 → 這個讀音的常用字（scripts/units/readings.ts 產生） */
+export type Readings = Record<string, string>
+
+const HAN = /\p{Script=Han}/u
+
+/**
+ * 依讀音比對：字一樣或讀音相同（「伊利亞」對「伊莉亞」）。完全對不到名字時才用。
+ * 為了不亂認：至少兩個字（單字名同音字太多）、後面不能再接漢字或假名、
+ * 同一個長度只對到一個名字才算（同音的名字有好幾個就不猜）。
+ */
+function createSoundMatcher(dict: Map<string, number[]>, readings: Readings) {
+  const readingsOf = new Map<string, string[]>()
+  for (const [reading, chars] of Object.entries(readings)) {
+    for (const c of chars) readingsOf.set(c, [...(readingsOf.get(c) ?? []), reading])
+  }
+  const sameSound = (a: string, b: string) => {
+    if (a === b) return true
+    const ra = readingsOf.get(a)
+    const rb = readingsOf.get(b)
+    return !!ra && !!rb && ra.some((r) => rb.includes(r))
+  }
+  const keys = [...dict.keys()].filter((k) => k.length >= 2 && HAN.test(k))
+  const maxLength = Math.max(0, ...keys.map((k) => k.length))
+
+  return (token: string): { ids: number[]; key: string } | undefined => {
+    if (!HAN.test(token)) return undefined
+    for (let len = Math.min(token.length, maxLength); len >= 2; len--) {
+      if (len < token.length && isCjk(token[len])) continue
+      const head = token.slice(0, len)
+      const hits = keys.filter((k) => k.length === len && [...k].every((c, i) => sameSound(head[i], c)))
+      if (!hits.length) continue
+      const ids = new Set(hits.map((k) => dict.get(k)!.join()))
+      return ids.size === 1 ? { ids: dict.get(hits[0])!, key: hits[0] } : undefined
+    }
+    return undefined
+  }
+}
+
+/** 依讀音認出來的寫法，在選角視窗列出來，認錯了一眼看得出 */
+export interface SoundGuess {
+  /** 時間軸裡的寫法 */
+  written: string
+  /** 認成的名字 */
+  name: string
+}
+
+interface Mention {
+  candidates: number[]
+  count: number
+  first: number
+  guesses: SoundGuess[]
+  /** 第一次對到的名稱（正規化過），待選時顯示用 */
+  key: string
+}
+
+type MatchResult = { ids: number[]; key: string; guess?: SoundGuess }
+type Matcher = (raw: string) => MatchResult | undefined
+
+/** 找出時間軸裡提到的角色（同一組候選算同一個），依出現次數取前 5 個，再依第一次出現排序 */
+function findMentions(text: string, match: Matcher): Mention[] {
+  const found = new Map<string, Mention>()
+  let order = 0
+  const add = ({ ids: candidates, key: name, guess }: MatchResult) => {
+    const key = candidates.join()
+    const hit = found.get(key) ?? { candidates, count: 0, first: order++, guesses: [], key: name }
+    found.set(key, hit)
+    hit.count++
+    if (guess && !hit.guesses.some((g) => g.written === guess.written)) hit.guesses.push(guess)
+  }
+  for (const line of text.split(/\r?\n/)) {
+    for (const segment of line.split(TOKEN_SEPARATOR)) {
+      // 先整段（含括號）找最長的名字開頭：「碧（露營）」「碧（露營）ub」才對得到版本
+      const whole = match(segment)
+      if (whole) {
+        add(whole)
+        continue
+      }
+      for (const raw of segment.split(PAREN)) {
+        const hit = match(raw)
+        if (hit) add(hit)
+      }
+    }
+  }
+  return [...found.values()]
+    .sort((a, b) => b.count - a.count || a.first - b.first)
+    .slice(0, TEAM_SIZE)
+    .sort((a, b) => a.first - b.first)
+}
+
+/** 窮舉組合的上限，超過就不猜（正常時間軸遠遠不到） */
+const MAX_COMBINATIONS = 20000
+
+/**
+ * 決定每個只寫名字的角色是哪個版本：試遍所有組合，找出「同屬性最多」的組合；
+ * 某個名字在所有最佳組合裡都是同一個版本才算確定，不然留給使用者選。
+ */
+export function resolveVersions(
+  mentions: { candidates: number[] }[],
+  elementOf: (id: number) => number | undefined,
+): (number | undefined)[] {
+  const fixed = mentions.filter((m) => m.candidates.length === 1).map((m) => m.candidates[0])
+  const picks: (number | undefined)[] = mentions.map((m) => (m.candidates.length === 1 ? m.candidates[0] : undefined))
+  const open = mentions.map((m, i) => ({ i, candidates: m.candidates })).filter((m) => m.candidates.length > 1)
+  if (!open.length) return picks
+
+  const total = open.reduce((n, m) => n * m.candidates.length, 1)
+  if (total > MAX_COMBINATIONS) return picks
+
+  const score = (ids: number[]) => {
+    const counts = new Map<number, number>()
+    for (const id of ids) {
+      const el = elementOf(id)
+      if (el) counts.set(el, (counts.get(el) ?? 0) + 1)
+    }
+    return Math.max(0, ...counts.values())
+  }
+
+  let best = -1
+  let bestChoices: Set<number>[] = open.map(() => new Set())
+  const current: number[] = []
+  const walk = (depth: number) => {
+    if (depth === open.length) {
+      if (new Set(current).size !== current.length) return // 同一隻不能選兩次
+      const s = score([...fixed, ...current])
+      if (s > best) {
+        best = s
+        bestChoices = open.map(() => new Set())
+      }
+      if (s === best) current.forEach((id, i) => bestChoices[i].add(id))
+      return
+    }
+    for (const id of open[depth].candidates) {
+      current.push(id)
+      walk(depth + 1)
+      current.pop()
+    }
+  }
+  walk(0)
+
+  open.forEach((m, k) => {
+    if (bestChoices[k].size === 1) picks[m.i] = [...bestChoices[k]][0]
+  })
+  return picks
+}
+
+/**
+ * 建立偵測函式。角色、別名可以換掉，測試才不會跟著 unitAliases.json 的內容變
+ */
+export function createDetector(
+  units: Unit[],
+  aliases: AliasesOf,
+  readings: Readings = readingsFile,
+): (text: string) => DetectedTeam {
+  const dict = buildDictionary(units, aliases)
+  const maxKeyLength = Math.max(...[...dict.ids.keys()].map((k) => k.length))
+  const byId = new Map(units.map((u) => [u.id, u]))
+  const bySound = createSoundMatcher(dict.ids, readings)
+  // 字典的 key 是正規化過的，顯示時換回原本的寫法（台服譯名優先）
+  const labels = new Map<string, string>()
+  for (const u of units) {
+    for (const n of [u.tw ?? '', ...aliases(u.id), ...shortNames(u), u.jp]) {
+      const key = normalize(n)
+      if (key && !labels.has(key)) labels.set(key, n)
+    }
+  }
+  const match: Matcher = (raw) => {
+    const token = normalize(raw)
+    if (!token) return undefined
+    const exact = matchToken(token, dict, maxKeyLength)
+    if (exact) return exact
+    const hit = bySound(token)
+    if (!hit) return undefined
+    return { ...hit, guess: { written: raw.trim(), name: labels.get(hit.key) ?? hit.key } }
+  }
+  return (text) => {
+    const all = findMentions(text, match)
+    // 同一隻同時有寫全名和只寫名字（「碧（露營）」和「碧」）：當成同一隻，不另外算
+    const fixed = new Set(all.filter((m) => m.candidates.length === 1).map((m) => m.candidates[0]))
+    const mentions = all.filter((m) => m.candidates.length === 1 || !m.candidates.some((id) => fixed.has(id)))
+    const picks = resolveVersions(mentions, (id) => byId.get(id)?.element)
+    const team: TeamMember[] = []
+    const pending: PendingChoice[] = []
+    const choices: PendingChoice[] = []
+    mentions.forEach((m, i) => {
+      // 同一隻角色的版本：顯示名字；暱稱對到不同角色（「妹妹」是璃乃也是茜里）：顯示時間軸的寫法
+      const bases = new Set(m.candidates.map((id) => byId.get(id)!).map((u) => baseName(u.tw ?? u.jp)))
+      const choice = { name: bases.size === 1 ? [...bases][0] : (labels.get(m.key) ?? m.key), candidates: m.candidates }
+      if (m.candidates.length > 1) choices.push(choice)
+      const pick = picks[i]
+      if (pick !== undefined) team.push({ id: pick })
+      else pending.push(choice)
+    })
+    return { team, pending, guesses: mentions.flatMap((m) => m.guesses), choices }
+  }
+}
+
+export const detectTeam = createDetector(UNITS, ALIASES.all)

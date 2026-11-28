@@ -8,6 +8,7 @@ const theme = defineModel<Theme>('theme', { required: true })
 const fontSize = defineModel<FontSize>('fontSize', { required: true })
 const colorTime = defineModel<boolean>('colorTime', { required: true })
 const colorOps = defineModel<boolean>('colorOps', { required: true })
+const star6ByDefault = defineModel<boolean>('star6ByDefault', { required: true })
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'system', label: '跟隨系統' },
@@ -88,6 +89,14 @@ const buildTime = new Intl.DateTimeFormat('zh-TW', {
         <label class="checkbox">
           <input v-model="colorOps" type="checkbox" />
           操作上色（跟前一個不同的 O/X、auto on/off）
+        </label>
+      </fieldset>
+
+      <fieldset class="settings-section">
+        <legend>角色頭像</legend>
+        <label class="checkbox">
+          <input v-model="star6ByDefault" type="checkbox" />
+          預設顯示 6 星頭像（有 6 星的角色才會換）
         </label>
       </fieldset>
 
