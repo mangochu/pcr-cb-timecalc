@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { star6ByDefault } from '../composables/useSettings'
 import { displayName, ELEMENTS, getUnit, iconUrl } from '../lib/units'
 
-const props = defineProps<{ id: number; star6?: boolean }>()
+// star6 沒給（undefined）就照設定；要用執行期宣告寫 default，不然布林 prop 沒給會被轉成 false
+const props = defineProps({
+  id: { type: Number, required: true },
+  star6: { type: Boolean, default: undefined },
+})
 
 const unit = computed(() => getUnit(props.id))
-const src = computed(() => (unit.value ? iconUrl(unit.value, props.star6) : null))
+const src = computed(() => (unit.value ? iconUrl(unit.value, props.star6 ?? star6ByDefault.value) : null))
 // 不認得的角色（分享來的隊伍比這裡的資料新）或還沒有頭像：顯示名字的第一個字
 const label = computed(() => (unit.value ? displayName(unit.value) : '?'))
 // 右下角標屬性：只寫名字的角色要靠屬性分辨版本

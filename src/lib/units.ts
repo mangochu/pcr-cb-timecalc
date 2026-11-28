@@ -27,7 +27,7 @@ export const ELEMENTS: Record<number, { name: string; color: string }> = {
   5: { name: '闇', color: '#b86ada' },
 }
 
-/** 隊伍裡的一隻角色；star6 決定顯示哪一張頭像 */
+/** 隊伍裡的一隻角色；star6 決定顯示哪一張頭像，沒有就照設定（預設顯示 6 星） */
 export interface TeamMember {
   id: number
   star6?: boolean

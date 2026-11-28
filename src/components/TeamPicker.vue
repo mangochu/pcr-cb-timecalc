@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+import { star6ByDefault } from '../composables/useSettings'
 import { closeOnBackdrop } from '../lib/dialog'
 import { answersPending, type PendingChoice, type SoundGuess } from '../lib/detectTeam'
 import {
@@ -112,8 +113,16 @@ function remove(id: number) {
   team.value = team.value.filter((m) => m.id !== id)
 }
 
+/** 目前顯示的是不是 6 星：個別切換過的照個別，沒切換過照設定 */
+const shows6 = (m: TeamMember) => m.star6 ?? star6ByDefault.value
+
 function toggleStar6(id: number) {
-  team.value = team.value.map((m) => (m.id === id ? (m.star6 ? { id } : { id, star6: true }) : m))
+  // 切換成跟目前顯示相反的星級；切回跟設定一樣時拿掉個別設定，之後改設定也會跟著變
+  team.value = team.value.map((m) => {
+    if (m.id !== id) return m
+    const next = !shows6(m)
+    return next === star6ByDefault.value ? { id } : { id, star6: next }
+  })
 }
 
 /** 搜尋框按 Enter：選排第一的角色（名稱完全相符的會排第一），清空搜尋好打下一隻 */
@@ -162,7 +171,7 @@ const nameOf = (id: number) => {
                 v-if="getUnit(m.id)?.icons.includes(6)"
                 type="button"
                 class="star6-toggle"
-                :aria-pressed="!!m.star6"
+                :aria-pressed="shows6(m)"
                 :aria-label="`${nameOf(m.id)}顯示 6 星頭像`"
                 @click="toggleStar6(m.id)"
               >

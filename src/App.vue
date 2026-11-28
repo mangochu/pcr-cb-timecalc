@@ -76,7 +76,7 @@ watch(
     if (blank && !wasBlank) applyDetected({ team: [], pending: [], guesses: [] })
   },
 )
-const { theme, fontSize, colorTime, colorOps } = useSettings()
+const { theme, fontSize, colorTime, colorOps, star6ByDefault } = useSettings()
 const settingsDialog = ref<InstanceType<typeof SettingsDialog>>()
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
 const mobileView = useStorage<MobileView>('mobileView', 'output')
@@ -469,6 +469,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     v-model:font-size="fontSize"
     v-model:color-time="colorTime"
     v-model:color-ops="colorOps"
+    v-model:star6-by-default="star6ByDefault"
   />
   <ExportDialog ref="exportDialog" :entries="historyEntries" @toast="showToast" />
   <ImportDialog ref="importDialog" :count="historyEntries.length" :has="history.has" @import="onImport" />
