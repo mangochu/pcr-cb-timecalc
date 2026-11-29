@@ -264,6 +264,8 @@ describe('unknown names with letters', () => {
   })
 
   it('reports α花 when nothing matches it', () => {
-    expect(detectTeam(sample).unknown).toEqual(['α花'])
+    // 不帶暱稱：α花 後來加進暱稱了，這裡只測字母開頭的名字也會回報（菫也是暱稱，所以一起被列出來）
+    const detect = createDetector(UNITS, () => [])
+    expect(detect(sample).unknown).toContain('α花')
   })
 })
