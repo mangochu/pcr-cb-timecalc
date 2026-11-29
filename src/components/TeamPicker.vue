@@ -21,6 +21,7 @@ import {
   type TeamMember,
   type Unit,
 } from '../lib/units'
+import ElementIcon from './ElementIcon.vue'
 import UnitIcon from './UnitIcon.vue'
 
 /** 選了就直接改，不用再按確定 */
@@ -272,12 +273,13 @@ const nameOf = (id: number) => {
             v-for="e in ELEMENT_OPTIONS"
             :key="e.value"
             type="button"
-            class="element-filter"
-            :style="{ '--element': e.color }"
+            class="icon-button"
+            :title="e.name"
+            :aria-label="`${e.name}屬性`"
             :aria-pressed="elementFilter === e.value"
             @click="elementFilter = elementFilter === e.value ? null : e.value"
           >
-            {{ e.name }}
+            <ElementIcon :element="e.value" />
           </button>
         </div>
         <div class="segmented filter-group" role="group" aria-label="依位置篩選">
@@ -310,7 +312,7 @@ const nameOf = (id: number) => {
             v-for="r in ROLE_OPTIONS"
             :key="r.value"
             type="button"
-            class="role-button"
+            class="icon-button"
             :title="r.label"
             :aria-label="r.label"
             :aria-pressed="roleFilter === r.value"

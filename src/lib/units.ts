@@ -31,10 +31,13 @@ export const ELEMENTS: Record<number, { name: string; color: string }> = {
   5: { name: '闇', color: '#b86ada' },
 }
 
+/** 屬性圖示放在 public/elements/{編號}.webp（GameWith 攻略站的圖） */
+export const elementIconUrl = (element: number) => `${import.meta.env.BASE_URL}elements/${element}.webp`
+
 /** 物理／魔法，索引是 attackType */
 export const ATTACK_TYPES: Record<number, string> = { 1: '物理', 2: '魔法' }
 
-/** 職階名稱（台服），索引是職階編號；圖示放在 public/roles/{編號}.webp，從遊戲畫面裁下來的 */
+/** 職階名稱（台服），索引是職階編號；圖示放在 public/roles/{編號}.webp（GameWith 攻略站的圖） */
 export const ROLES: Record<number, string> = {
   1: '攻擊者',
   2: '破防者',
