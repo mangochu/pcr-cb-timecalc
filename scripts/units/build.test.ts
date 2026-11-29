@@ -34,6 +34,18 @@ describe('buildUnits', () => {
     )
     expect(units.map((u) => u.id)).toEqual([105701, 105801])
   })
+
+  it('adds element, attack type and role, leaving them out for units without', () => {
+    const units = buildUnits([row(100101, 'ヒヨリ'), row(118301, 'ハツネ（ハツネ&シオリ）')], [], {
+      element: new Map([[100101, 1]]),
+      attackType: new Map([[100101, 1]]),
+      role: new Map([[100101, 1]]),
+    })
+    expect(units).toEqual([
+      { id: 100101, jp: 'ヒヨリ', kana: 'ヒヨリ', range: 200, element: 1, attackType: 1, role: 1 },
+      { id: 118301, jp: 'ハツネ（ハツネ&シオリ）', kana: 'ハツネ（ハツネ&シオリ）', range: 200 },
+    ])
+  })
 })
 
 describe('stringifyUnitsFile', () => {

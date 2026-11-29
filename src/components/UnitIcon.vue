@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { star6ByDefault } from '../composables/useSettings'
 import { displayName, ELEMENTS, getUnit, iconUrl } from '../lib/units'
+import ElementIcon from './ElementIcon.vue'
 
 // star6 沒給（undefined）就照設定；要用執行期宣告寫 default，不然布林 prop 沒給會被轉成 false
 const props = defineProps({
@@ -22,12 +23,13 @@ const element = computed(() => (unit.value?.element ? ELEMENTS[unit.value.elemen
     <img v-if="src" class="unit-icon" :src="src" :alt="label" loading="lazy" decoding="async" width="96" height="96" />
     <span v-else class="unit-icon placeholder" role="img" :aria-label="label">{{ label.slice(0, 1) }}</span>
     <span
-      v-if="element"
+      v-if="element && unit?.element"
       class="element-badge"
-      :style="{ background: element.color }"
+      role="img"
       :title="`${element.name}屬性`"
       :aria-label="`${element.name}屬性`"
-      >{{ element.name }}</span
     >
+      <ElementIcon :element="unit.element" />
+    </span>
   </span>
 </template>

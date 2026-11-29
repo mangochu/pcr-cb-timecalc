@@ -14,6 +14,10 @@ export interface Unit {
   range: number
   /** 屬性 1～5，見 ELEMENTS；雙人角色的個別成員沒有 */
   element?: number
+  /** 1 物理、2 魔法，見 ATTACK_TYPES；雙人角色的個別成員沒有 */
+  attackType?: number
+  /** 職階 1～8，見 ROLES；雙人角色的個別成員沒有 */
+  role?: number
   /** 有哪些星級的頭像 */
   icons: number[]
 }
@@ -26,6 +30,26 @@ export const ELEMENTS: Record<number, { name: string; color: string }> = {
   4: { name: '光', color: '#c7a004' },
   5: { name: '闇', color: '#b86ada' },
 }
+
+/** 屬性圖示放在 public/elements/{編號}.webp（GameWith 攻略站的圖） */
+export const elementIconUrl = (element: number) => `${import.meta.env.BASE_URL}elements/${element}.webp`
+
+/** 物理／魔法，索引是 attackType */
+export const ATTACK_TYPES: Record<number, string> = { 1: '物理', 2: '魔法' }
+
+/** 職階名稱（台服），索引是職階編號；圖示放在 public/roles/{編號}.webp（GameWith 攻略站的圖） */
+export const ROLES: Record<number, string> = {
+  1: '攻擊者',
+  2: '破防者',
+  3: '增益者',
+  4: '減益者',
+  5: '增幅者',
+  6: '治療者',
+  7: '掩護者',
+  8: '妨礙者',
+}
+
+export const roleIconUrl = (role: number) => `${import.meta.env.BASE_URL}roles/${role}.webp`
 
 /** 隊伍裡的一隻角色；star6 決定顯示哪一張頭像，沒有就照設定（預設顯示 6 星） */
 export interface TeamMember {

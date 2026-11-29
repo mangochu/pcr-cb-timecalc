@@ -399,6 +399,12 @@ select {
   margin-left: -1px;
 }
 
+/* 按鈕互相疊 1px：hover 的那顆要疊在上面，右邊框才不會被下一顆蓋掉 */
+.segmented button:hover:not(:disabled) {
+  position: relative;
+  z-index: 1;
+}
+
 .segmented button[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
@@ -1666,14 +1672,27 @@ textarea,
   right: -3px;
   bottom: -3px;
   display: flex;
+  width: 18px;
+  height: 18px;
+}
+
+.element-badge .element-icon {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4));
+}
+
+/* 圖示載不出來時的替代：方形色塊＋屬性字（方形跟紅色圓形的移除 ✕ 區分） */
+.element-badge .element-text {
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 17px;
-  height: 17px;
+  width: 100%;
+  height: 100%;
   border: 1.5px solid var(--surface);
-  /* 方形，跟紅色圓形的移除 ✕ 區分 */
   border-radius: 4px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  background: var(--element);
   color: #fff;
   font-size: 0.62rem;
   font-weight: 700;
@@ -1793,11 +1812,45 @@ textarea,
   font-size: 0.85rem;
 }
 
-/* 選中的屬性用該屬性的顏色 */
-.segmented .element-filter[aria-pressed='true'] {
-  background: var(--element);
-  border-color: var(--element);
-  color: #fff;
+/* 物理／魔法只有兩個選項，職階有八個圖示 */
+.filter-group.attack-filter {
+  flex: 2 1 140px;
+}
+
+.filter-group.role-filter {
+  flex: 8 1 300px;
+}
+
+/* 手機上九個按鈕擠一排：「全部」也可以縮 */
+.filter-group.role-filter button {
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+/* 屬性、職階的圖示按鈕：圖示可以縮小，不要超出邊界 */
+.filter-group .icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+.icon-button img {
+  display: block;
+  width: 100%;
+  max-width: 24px;
+  height: auto;
+}
+
+/* 屬性圖示載不出來：改顯示屬性字，用屬性顏色 */
+.icon-button .element-text {
+  color: var(--element);
+  font-weight: 700;
+}
+
+.icon-button[aria-pressed='true'] .element-text {
+  color: inherit;
 }
 
 .filter-hint {
