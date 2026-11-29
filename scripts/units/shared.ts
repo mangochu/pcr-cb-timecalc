@@ -24,6 +24,19 @@ export type FingerprintField = (typeof FINGERPRINT_FIELDS)[number]
 /** 欄位名 → { unit_id → 值 } */
 export type Fingerprint = Record<FingerprintField, Record<string, string | number>>
 
+/** 加密之後才拿得到的欄位：{ unit_id → 值 }，用錨點角色找出來（見 make-fingerprint.ts） */
+export interface AttributeFingerprint {
+  element: Record<string, number>
+  attackType: Record<string, number>
+  role: Record<string, number>
+}
+
+/** fingerprint.json */
+export interface FingerprintFile extends AttributeFingerprint {
+  jp: Fingerprint
+  tw: Fingerprint
+}
+
 /** 有哪些星級的頭像。戰隊戰的角色都是 3 星以上，所以只收 3 星和 6 星的圖 */
 export type IconRarity = 3 | 6
 
@@ -39,6 +52,10 @@ export interface Unit {
   range: number
   /** 屬性：1 火、2 水、3 風、4 光、5 闇；雙人角色的個別成員沒有 */
   element?: number
+  /** 1 物理、2 魔法；雙人角色的個別成員沒有 */
+  attackType?: number
+  /** 職階 1～8：攻擊者、破防者、增益者、減益者、增幅者、治療者、掩護者、妨礙者 */
+  role?: number
   /** 已經下載好的頭像星級，空的代表上游還沒有圖 */
   icons: IconRarity[]
 }

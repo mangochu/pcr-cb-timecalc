@@ -4,12 +4,15 @@ import { star6ByDefault } from '../composables/useSettings'
 import { closeOnBackdrop } from '../lib/dialog'
 import { answersPending, type PendingChoice, type SoundGuess } from '../lib/detectTeam'
 import {
+  ATTACK_TYPES,
   displayName,
   ELEMENTS,
   getUnit,
   mainElement,
   POSITIONS,
   positionOf,
+  ROLES,
+  roleIconUrl,
   searchUnits,
   sortByPosition,
   TEAM_SIZE,
@@ -37,18 +40,30 @@ const query = ref('')
 // 角色清單跟遊戲的「位置」排序一樣，前排的在前面
 const sortedUnits = [...UNITS].sort((a, b) => a.range - b.range || a.id - b.id)
 
-// 篩選：屬性、前中後衛，可以跟搜尋一起用；關掉視窗再打開會保留，方便連續選同屬性的角色
+// 篩選：屬性、前中後衛、物理／魔法、職階，可以跟搜尋一起用；關掉視窗再打開會保留，方便連續選同屬性的角色
 const elementFilter = ref<number | null>(null)
 const positionFilter = ref<Position | null>(null)
+const attackFilter = ref<number | null>(null)
+const roleFilter = ref<number | null>(null)
 const ELEMENT_OPTIONS = Object.entries(ELEMENTS).map(([value, e]) => ({ value: Number(value), ...e }))
+const ATTACK_OPTIONS = Object.entries(ATTACK_TYPES).map(([value, label]) => ({ value: Number(value), label }))
+const ROLE_OPTIONS = Object.entries(ROLES).map(([value, label]) => ({ value: Number(value), label, icon: roleIconUrl(Number(value)) }))
 const filteredUnits = computed(() =>
   sortedUnits.filter(
     (u) =>
       (elementFilter.value === null || u.element === elementFilter.value) &&
-      (positionFilter.value === null || positionOf(u) === positionFilter.value),
+      (positionFilter.value === null || positionOf(u) === positionFilter.value) &&
+      (attackFilter.value === null || u.attackType === attackFilter.value) &&
+      (roleFilter.value === null || u.role === roleFilter.value),
   ),
 )
-const filtering = computed(() => elementFilter.value !== null || positionFilter.value !== null)
+const filtering = computed(
+  () =>
+    elementFilter.value !== null ||
+    positionFilter.value !== null ||
+    attackFilter.value !== null ||
+    roleFilter.value !== null,
+)
 const results = computed(() => searchUnits(query.value, filteredUnits.value))
 // 搜尋到的角色被篩選擋掉幾隻：自動篩了主屬性時，搜別的屬性的角色才不會以為找不到
 const hiddenMatches = computed(() =>
@@ -58,6 +73,8 @@ const hiddenMatches = computed(() =>
 function clearFilters() {
   elementFilter.value = null
   positionFilter.value = null
+  attackFilter.value = null
+  roleFilter.value = null
 }
 // 待選版本的角色也佔一個位置
 const used = computed(() => team.value.length + pending.value.length)
@@ -273,6 +290,33 @@ const nameOf = (id: number) => {
             @click="positionFilter = positionFilter === p.value ? null : p.value"
           >
             {{ p.label }}
+          </button>
+        </div>
+        <div class="segmented filter-group attack-filter" role="group" aria-label="依物理、魔法篩選">
+          <button type="button" :aria-pressed="attackFilter === null" @click="attackFilter = null">全部</button>
+          <button
+            v-for="a in ATTACK_OPTIONS"
+            :key="a.value"
+            type="button"
+            :aria-pressed="attackFilter === a.value"
+            @click="attackFilter = attackFilter === a.value ? null : a.value"
+          >
+            {{ a.label }}
+          </button>
+        </div>
+        <div class="segmented filter-group role-filter" role="group" aria-label="依職階篩選">
+          <button type="button" :aria-pressed="roleFilter === null" @click="roleFilter = null">全部</button>
+          <button
+            v-for="r in ROLE_OPTIONS"
+            :key="r.value"
+            type="button"
+            class="role-button"
+            :title="r.label"
+            :aria-label="r.label"
+            :aria-pressed="roleFilter === r.value"
+            @click="roleFilter = roleFilter === r.value ? null : r.value"
+          >
+            <img :src="r.icon" alt="" width="24" height="24" />
           </button>
         </div>
       </div>

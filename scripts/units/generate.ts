@@ -18,8 +18,19 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { formatRatios, locateUnitTable, readElements, readUnitRows } from './locate.ts'
-import { buildUnits, stringifyUnitsFile } from './build.ts'
+import {
+  ATTACK_TYPE,
+  assertNames,
+  ELEMENT,
+  ELEMENT_NAMES,
+  formatRatios,
+  locateUnitTable,
+  readAttribute,
+  readUnitRows,
+  ROLE,
+  ROLE_NAMES,
+} from './locate.ts'
+import { buildUnits, stringifyUnitsFile, type UnitAttributes } from './build.ts'
 import { writeMatchData } from './readings.ts'
 import {
   CACHE_DIR,
@@ -28,7 +39,9 @@ import {
   UNITS_PATH,
   iconId,
   readAliases,
+  type AttributeFingerprint,
   type Fingerprint,
+  type FingerprintFile,
   type IconRarity,
   type Unit,
   type UnitsFile,
@@ -89,12 +102,28 @@ async function downloadDb(region: Region, version: string): Promise<string> {
   return path
 }
 
-function loadRows(region: Region, path: string, fp: Fingerprint, elementFp?: Record<string, number>) {
+function loadRows(region: Region, path: string, fp: Fingerprint) {
   const db = new DatabaseSync(path, { readOnly: true })
   try {
     const loc = locateUnitTable(db, fp)
     console.log(`${region} 角色表：${loc.table.slice(0, 15)}…（${formatRatios(loc.ratios)}）`)
-    return { rows: readUnitRows(db, loc), elements: elementFp ? readElements(db, elementFp) : new Map<number, number>() }
+    return readUnitRows(db, loc)
+  } finally {
+    db.close()
+  }
+}
+
+/** 屬性、物理／魔法、職階：只從日服讀（台服晚出的角色也要有） */
+function loadAttributes(path: string, fp: AttributeFingerprint): UnitAttributes {
+  const db = new DatabaseSync(path, { readOnly: true })
+  try {
+    assertNames(db, ELEMENT_NAMES, '屬性')
+    assertNames(db, ROLE_NAMES, '職階')
+    return {
+      element: readAttribute(db, fp.element, ELEMENT),
+      attackType: readAttribute(db, fp.attackType, ATTACK_TYPE),
+      role: readAttribute(db, fp.role, ROLE),
+    }
   } finally {
     db.close()
   }
@@ -161,12 +190,13 @@ async function main() {
     return
   }
 
-  const fp = readJson<{ jp: Fingerprint; tw: Fingerprint; element: Record<string, number> }>(FINGERPRINT_PATH)
+  const fp = readJson<FingerprintFile>(FINGERPRINT_PATH)
   if (!fp) throw new Error(`找不到 ${FINGERPRINT_PATH}`)
 
-  const jp = loadRows('jp', args['jp-db'] ?? (await downloadDb('jp', versions.jp)), fp.jp, fp.element)
-  const { rows: twRows } = loadRows('tw', args['tw-db'] ?? (await downloadDb('tw', versions.tw)), fp.tw)
-  const built = buildUnits(jp.rows, twRows, jp.elements)
+  const jpDb = args['jp-db'] ?? (await downloadDb('jp', versions.jp))
+  const jpRows = loadRows('jp', jpDb, fp.jp)
+  const twRows = loadRows('tw', args['tw-db'] ?? (await downloadDb('tw', versions.tw)), fp.tw)
+  const built = buildUnits(jpRows, twRows, loadAttributes(jpDb, fp))
 
   if (previous && built.length < previous.units.length * (1 - MAX_SHRINK)) {
     throw new Error(`角色數從 ${previous.units.length} 變成 ${built.length}，可能比對錯了，不寫入`)

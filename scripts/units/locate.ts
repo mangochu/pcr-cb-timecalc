@@ -124,15 +124,31 @@ export function readUnitRows(db: DatabaseSync, loc: Located): UnitRow[] {
 
 /** 屬性編號：1 火、2 水、3 風、4 光、5 闇（跟遊戲的屬性名稱表一致，產生時會核對） */
 export const ELEMENT_NAMES = ['火', '水', '風', '光', '闇'] as const
+/** 職階編號 1～8（日服名稱，產生時會核對；台服是攻擊者、破防者…妨礙者） */
+export const ROLE_NAMES = ['アタッカー', 'ブレイカー', 'バッファー', 'デバッファー', 'ブースター', 'ヒーラー', 'タンク', 'ジャマー'] as const
+
+/** 每隻角色一個小整數的欄位：屬性、物理／魔法、職階 */
+export interface Attribute {
+  /** 印訊息用 */
+  label: string
+  /** 整欄的值都要在這個範圍內（0 代表沒有，例如雙人角色的個別成員） */
+  min: number
+  max: number
+}
+
+export const ELEMENT: Attribute = { label: '屬性', min: 1, max: 5 }
+/** 1 物理、2 魔法；0 是雙人角色的個別成員 */
+export const ATTACK_TYPE: Attribute = { label: '物理／魔法', min: 0, max: 2 }
+export const ROLE: Attribute = { label: '職階', min: 1, max: 8 }
 
 /**
- * 找出每隻角色的屬性：一張表有 unit_id 欄和屬性欄（1～5），屬性值跟指紋對上九成以上。
- * 也核對屬性名稱表，確定 1～5 還是對應火水風光闇，不然直接丟錯。
+ * 找出每隻角色的某個欄位：一張表有 unit_id 欄和值都在範圍內的欄，值跟指紋對上九成以上，取最吻合的。
+ * 回傳 unit_id → 值，值是 0 的不放。
  */
-export function readElements(db: DatabaseSync, fp: Record<string, number>): Map<number, number> {
-  assertElementNames(db)
+export function readAttribute(db: DatabaseSync, fp: Record<string, number>, attr: Attribute): Map<number, number> {
   const ids = Object.keys(fp).map(Number)
   const idSet = new Set(ids)
+  const inRange = (v: unknown) => Number.isInteger(v) && (v as number) >= attr.min && (v as number) <= attr.max
   const tables = db
     .prepare(`select name from sqlite_master where type = 'table'`)
     .all()
@@ -149,7 +165,7 @@ export function readElements(db: DatabaseSync, fp: Record<string, number>): Map<
       if (new Set(values).size !== values.length) continue
       if (values.filter((v) => idSet.has(v as number)).length < ids.length * MIN_MATCH_RATIO) continue
       for (const column of columns) {
-        if (column === idColumn || !rows.every((r) => Number.isInteger(r[column]) && (r[column] as number) >= 1 && (r[column] as number) <= 5)) continue
+        if (column === idColumn || !rows.every((r) => inRange(r[column]))) continue
         const map = new Map(rows.map((r) => [r[idColumn] as number, r[column] as number]))
         const ratio = ids.filter((id) => map.get(id) === fp[id]).length / ids.length
         if (!best || ratio > best.ratio) best = { map, ratio }
@@ -157,27 +173,31 @@ export function readElements(db: DatabaseSync, fp: Record<string, number>): Map<
     }
   }
   if (!best || best.ratio < MIN_MATCH_RATIO) {
-    throw new Error(`找不到屬性資料（最接近的只對上 ${((best?.ratio ?? 0) * 100).toFixed(1)}%）`)
+    throw new Error(`找不到${attr.label}資料（最接近的只對上 ${((best?.ratio ?? 0) * 100).toFixed(1)}%）`)
   }
-  console.log(`屬性：對上 ${(best.ratio * 100).toFixed(1)}%`)
+  console.log(`${attr.label}：對上 ${(best.ratio * 100).toFixed(1)}%`)
+  for (const [id, v] of best.map) if (v === 0) best.map.delete(id)
   return best.map
 }
 
-/** 屬性名稱表：5 列，編號 1～5 依序是火水風光闇 */
-function assertElementNames(db: DatabaseSync) {
+/**
+ * 核對名稱表：一張表剛好列出這些名稱，而且編號 1、2、3… 依序對應，
+ * 確定遊戲沒有重新編號（不然屬性、職階會整批標錯），對不上就丟錯。
+ */
+export function assertNames(db: DatabaseSync, names: readonly string[], label: string) {
   const tables = db
     .prepare(`select name from sqlite_master where type = 'table'`)
     .all()
     .map((r) => String(r.name))
   for (const table of tables) {
-    if (Number(db.prepare(`select count(*) as c from "${table}"`).get()?.c) !== ELEMENT_NAMES.length) continue
+    if (Number(db.prepare(`select count(*) as c from "${table}"`).get()?.c) !== names.length) continue
     const rows = db.prepare(`select * from "${table}"`).all() as Row[]
     const columns = Object.keys(rows[0])
-    const nameColumn = columns.find((c) => rows.every((r) => ELEMENT_NAMES.includes(r[c] as never)))
+    const nameColumn = columns.find((c) => rows.every((r) => names.includes(r[c] as string)))
     if (!nameColumn) continue
-    const ok = columns.some((c) => rows.every((r) => r[c] === ELEMENT_NAMES.indexOf(r[nameColumn] as never) + 1))
+    const ok = columns.some((c) => rows.every((r) => r[c] === names.indexOf(r[nameColumn] as string) + 1))
     if (ok) return
-    throw new Error('屬性名稱表的編號跟以前不一樣了（1～5 不再是火水風光闇），請檢查')
+    throw new Error(`${label}名稱表的編號跟以前不一樣了（不再依序是 ${names.join('、')}），請檢查`)
   }
-  throw new Error('找不到屬性名稱表（火水風光闇）')
+  throw new Error(`找不到${label}名稱表（${names.join('、')}）`)
 }
