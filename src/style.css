@@ -399,6 +399,12 @@ select {
   margin-left: -1px;
 }
 
+/* 按鈕互相疊 1px：hover 的那顆要疊在上面，右邊框才不會被下一顆蓋掉 */
+.segmented button:hover:not(:disabled) {
+  position: relative;
+  z-index: 1;
+}
+
 .segmented button[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
