@@ -136,9 +136,9 @@ describe('answersPending', () => {
 
 describe('matching by sound', () => {
   it('recognises homophone spellings and reports them', () => {
-    const result = detectTeam('1:17 伊利亞（新年）>OXXOO')
+    const result = detectTeam('1:17 伊麗亞（新年）>OXXOO')
     expect(result.team).toEqual([{ id: idOf('伊莉亞（新年）') }])
-    expect(result.guesses).toEqual([{ written: '伊利亞（新年）', name: '伊莉亞（新年）' }])
+    expect(result.guesses).toEqual([{ written: '伊麗亞（新年）', name: '伊莉亞（新年）' }])
     expect(pending('珍琴').map((p) => p.name)).toEqual(['真琴'])
   })
 
@@ -184,6 +184,7 @@ describe('nicknames', () => {
     expect(detect('泳裝豬妹>OOOOO').team).toEqual([{ id: idOf('普蕾西亞（夏日）') }])
     expect(detect('夏日豬妹 ub').team).toEqual([{ id: idOf('普蕾西亞（夏日）') }])
     expect(detect('泳裝凱留').team).toEqual([{ id: idOf('凱留（夏日）') }])
+    expect(detect('豬妹（夏日）>OOOOO').team).toEqual([{ id: idOf('普蕾西亞（夏日）') }])
   })
 
   it('show the written nickname when it means different characters', () => {

@@ -118,7 +118,8 @@ export function createAliases(units: Unit[], file: AliasesFile): Aliases {
     const version = u.tw ? versionOf(u.tw) : undefined
     const prefixes = version ? [version, ...(file.versions[version] ?? [])] : []
     const names = u.tw ? [baseName(u.tw), ...nicknames] : nicknames
-    const combos = prefixes.flatMap((p) => names.map((n) => p + n))
+    // 「暱稱（版本）」：伊利亚（新年），跟台服全名同樣的寫法
+    const combos = [...prefixes.flatMap((p) => names.map((n) => p + n)), ...(version ? nicknames.map((n) => `${n}（${version}）`) : [])]
     exact.set(u.id, own)
     all.set(u.id, [...new Set([...nicknames, ...combos])])
   }
