@@ -87,8 +87,12 @@ const pendingOptions = computed(() =>
   pending.value.map((p) => ({ ...p, units: p.candidates.map(getUnit).filter((u): u is Unit => u !== undefined) })),
 )
 
+// 第一次打開才渲染內容：角色清單有幾百個按鈕和圖示，放在首頁一開始就渲染會拖慢載入（Lighthouse 的 TBT／DOM 大小）
+const rendered = ref(false)
+
 defineExpose({
   async open() {
+    rendered.value = true
     query.value = ''
     // 隊伍已經有主屬性就先篩那個屬性（隊伍通常同屬性居多）；同票或空隊伍就保留上次的篩選
     const main = mainElement(team.value)
@@ -170,7 +174,7 @@ const nameOf = (id: number) => {
 
 <template>
   <dialog ref="dialog" class="dialog wide team-dialog" aria-labelledby="team-title" @click="closeOnBackdrop">
-    <div class="dialog-body">
+    <div v-if="rendered" class="dialog-body">
       <div class="panel-head">
         <h2 id="team-title">選擇隊伍（{{ used }}/{{ TEAM_SIZE }}）</h2>
         <button type="button" class="ghost icon" aria-label="關閉" title="關閉" @click="dialog?.close()">✕</button>
