@@ -148,12 +148,32 @@ function createSoundMatcher(dict: Map<string, number[]>, readings: Readings) {
   const keys = [...dict.keys()].filter((k) => k.length >= 2 && HAN.test(k))
   const maxLength = Math.max(0, ...keys.map((k) => k.length))
 
+  // 依「長度＋第一個字的讀音」分組：比對時只看第一個字同音的名字，不用每次掃過幾千個名字
+  // （時間軸裡對不到名字的詞很多，「開場」「目押」都會來這裡比，開頁面時很花時間）。
+  // 一個字可以用「字本身」或它的每個讀音找到；同音 ⇔ 字一樣或有共同讀音，跟 sameSound 一致
+  const soundIds = (c: string) => ['=' + c, ...(readingsOf.get(c) ?? [])]
+  const buckets = new Map<string, number[]>()
+  keys.forEach((k, index) => {
+    for (const id of soundIds([...k][0])) {
+      const bucket = `${k.length}|${id}`
+      const list = buckets.get(bucket)
+      if (list) list.push(index)
+      else buckets.set(bucket, [index])
+    }
+  })
+  /** 長度 len、第一個字跟 c 同音的名字，照原本的順序（取第一個當顯示用的名字） */
+  const candidates = (len: number, c: string) => {
+    const found = new Set<number>()
+    for (const id of soundIds(c)) for (const index of buckets.get(`${len}|${id}`) ?? []) found.add(index)
+    return [...found].sort((a, b) => a - b).map((index) => keys[index])
+  }
+
   return (token: string): { ids: number[]; key: string } | undefined => {
     if (!HAN.test(token)) return undefined
     for (let len = Math.min(token.length, maxLength); len >= 2; len--) {
       if (len < token.length && isCjk(token[len])) continue
       const head = token.slice(0, len)
-      const hits = keys.filter((k) => k.length === len && [...k].every((c, i) => sameSound(head[i], c)))
+      const hits = candidates(len, head[0]).filter((k) => [...k].every((c, i) => sameSound(head[i], c)))
       if (!hits.length) continue
       const ids = new Set(hits.map((k) => dict.get(k)!.join()))
       return ids.size === 1 ? { ids: dict.get(hits[0])!, key: hits[0] } : undefined
@@ -313,7 +333,9 @@ export function createDetector(
   const dict = buildDictionary(units, aliases)
   const maxKeyLength = Math.max(...[...dict.ids.keys()].map((k) => k.length))
   const byId = new Map(units.map((u) => [u.id, u]))
-  const bySound = createSoundMatcher(dict.ids, readings)
+  // 讀音比對要另外建讀音表和索引，只有對不到名字時才用到：第一次用才建立，時間軸是空的就不用建
+  let soundMatcher: ReturnType<typeof createSoundMatcher> | undefined
+  const bySound = (token: string) => (soundMatcher ??= createSoundMatcher(dict.ids, readings))(token)
   // 字典的 key 是正規化過的，顯示時換回原本的寫法（台服譯名優先）
   const labels = new Map<string, string>()
   for (const u of units) {
@@ -356,4 +378,13 @@ export function createDetector(
   }
 }
 
-export const detectTeam = createDetector(UNITS, ALIASES.all)
+let detector: ReturnType<typeof createDetector> | undefined
+
+/**
+ * 從時間軸找出角色。字典有幾千個名字，建立很花時間：
+ * 時間軸是空的（第一次打開）就不建，直接回傳空的，等有內容再建
+ */
+export function detectTeam(text: string): DetectedTeam {
+  if (!text.trim()) return { team: [], pending: [], guesses: [], choices: [], unknown: [] }
+  return (detector ??= createDetector(UNITS, ALIASES.all))(text)
+}
