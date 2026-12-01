@@ -218,6 +218,20 @@ h2 {
   margin-bottom: 4px;
 }
 
+.site-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  min-width: 0;
+}
+
+.site-subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .muted {
   color: var(--muted);
   margin: 4px 0 0;
@@ -1170,6 +1184,10 @@ kbd {
 
   h1 {
     font-size: 1.15rem;
+  }
+
+  .site-subtitle {
+    font-size: 0.75rem;
   }
 
   .header-button {

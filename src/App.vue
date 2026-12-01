@@ -310,7 +310,10 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     <!-- 手機版這一塊剛好佔滿一個畫面，編輯框吃掉剩下的高度；圖片辨識是對話框，不佔版面 -->
     <div class="screen">
       <header class="site-header">
-        <h1>補償刀時間軸換算</h1>
+        <hgroup class="site-title">
+          <h1>戰隊戰出刀工具</h1>
+          <p class="site-subtitle">公主連結 補償刀秒數計算</p>
+        </hgroup>
         <span class="header-actions">
           <button
             type="button"
