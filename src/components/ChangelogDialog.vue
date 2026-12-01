@@ -11,8 +11,8 @@ defineExpose({ open: () => dialog.value?.showModal() })
   <dialog ref="dialog" class="dialog wide" aria-labelledby="changelog-title" @click="closeOnBackdrop">
     <div class="dialog-body">
       <div class="panel-head">
-        <h2 id="changelog-title">功能更新紀錄</h2>
-        <button type="button" class="ghost icon" aria-label="關閉功能更新紀錄" title="關閉" @click="dialog?.close()">
+        <h2 id="changelog-title">更新紀錄</h2>
+        <button type="button" class="ghost icon" aria-label="關閉更新紀錄" title="關閉" @click="dialog?.close()">
           ✕
         </button>
       </div>

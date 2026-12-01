@@ -1459,6 +1459,26 @@ textarea,
   .link-button {
     min-height: 40px;
   }
+
+  /* 手機上三個按鈕平分一行，不要把 GitHub 擠到第二行 */
+  .settings-footer {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .settings-footer > * {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+}
+
+/* 很窄的手機三個按鈕還是排不下，GitHub 只留圖示 */
+@media (max-width: 340px) {
+  .settings-footer .link-label {
+    display: none;
+  }
 }
 
 /* 功能更新紀錄 */
