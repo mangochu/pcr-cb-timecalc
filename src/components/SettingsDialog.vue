@@ -33,16 +33,13 @@ const REPO_URL = 'https://github.com/mangochu/pcr-cb-timecalc'
 const version = __APP_VERSION__
 /** 只有乾淨的 commit 才連到 GitHub（-dirty、dev 是本機建置，GitHub 上沒有） */
 const commitUrl = /^[0-9a-f]+$/.test(version) ? `${REPO_URL}/commit/${version}` : null
-// 固定用台灣時間顯示，大家回報時看到的時間才一致
-const buildTime = new Intl.DateTimeFormat('zh-TW', {
-  timeZone: 'Asia/Taipei',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-}).format(new Date(__BUILD_TIME__))
+// 固定用台灣時間（UTC+8，沒有夏令時間）顯示，大家回報時看到的時間才一致。
+// 自己組「2026/12/01 14:06」、不用 Intl.DateTimeFormat：第一次建立要載入語系資料，會拖慢開頁面
+const buildTime = (() => {
+  const d = new Date(Date.parse(__BUILD_TIME__) + 8 * 60 * 60 * 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getUTCFullYear()}/${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+})()
 </script>
 
 <template>

@@ -133,7 +133,11 @@ const HAN = /\p{Script=Han}/u
 function createSoundMatcher(dict: Map<string, number[]>, readings: Readings) {
   const readingsOf = new Map<string, string[]>()
   for (const [reading, chars] of Object.entries(readings)) {
-    for (const c of chars) readingsOf.set(c, [...(readingsOf.get(c) ?? []), reading])
+    for (const c of chars) {
+      const list = readingsOf.get(c)
+      if (list) list.push(reading)
+      else readingsOf.set(c, [reading])
+    }
   }
   const sameSound = (a: string, b: string) => {
     if (a === b) return true

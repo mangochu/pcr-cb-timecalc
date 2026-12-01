@@ -140,17 +140,30 @@ export function iconUrl(unit: Unit, star6 = false): string | null {
 }
 
 /**
+ * normalize 的結果快取。開頁面時偵測角色的字典、顯示名稱、搜尋都會把同一批幾千個名字各正規化一次，
+ * 快取起來只要算一次（Lighthouse 的 TBT 主要就是這裡）
+ */
+const NORMALIZED = new Map<string, string>()
+const MAX_NORMALIZED = 50000
+
+/**
  * 比對、搜尋用的正規化：全形轉半形、英文轉小寫、片假名轉平假名、拿掉空白和中點、
  * 繁簡和異體字統一成同一個字，讓「ﾍﾟｺ」「ペコ」「ぺこ」、「切嚕」「切噜」都對得上。
  * 只用來比較，不要拿來顯示。
  */
 export function normalize(text: string): string {
-  return text
+  const cached = NORMALIZED.get(text)
+  if (cached !== undefined) return cached
+  const result = text
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
     .replace(/[\s・･‧]/g, '')
     .replace(/\p{Script=Han}/gu, (c) => FOLDS[VARIANT_CHARS[c] ?? c] ?? VARIANT_CHARS[c] ?? c)
+  // 太多就整個清掉：時間軸裡的字串一直打會一直增加
+  if (NORMALIZED.size >= MAX_NORMALIZED) NORMALIZED.clear()
+  NORMALIZED.set(text, result)
+  return result
 }
 
 /** 時間軸常見的異體字（輸入法或 OCR 打出來的），統一成角色名用的字 */
@@ -158,13 +171,18 @@ const VARIANT_CHARS: Record<string, string> = { 眞: '真' }
 /** 繁體 → 簡體，只收角色名用到的字（scripts/units/folds.ts 產生） */
 const FOLDS: Record<string, string> = foldsFile
 
-/** 名稱（日文、台服譯名、簡稱）和假名分開：同一隻角色的各種版本假名都一樣（ネネカ、ネネカ（ニューイヤー）都是ねねか） */
-const SEARCH_KEYS = new Map(
-  UNITS.map((u) => [
-    u.id,
-    { names: [u.jp, u.tw ?? '', ...ALIASES.all(u.id)].map(normalize).filter(Boolean), kana: normalize(u.kana) },
-  ]),
-)
+/**
+ * 名稱（日文、台服譯名、簡稱）和假名分開：同一隻角色的各種版本假名都一樣（ネネカ、ネネカ（ニューイヤー）都是ねねか）。
+ * 第一次搜尋才建立：只有選角視窗用得到，不用拖慢開頁面
+ */
+let searchKeys: Map<number, { names: string[]; kana: string }> | undefined
+const getSearchKeys = () =>
+  (searchKeys ??= new Map(
+    UNITS.map((u) => [
+      u.id,
+      { names: [u.jp, u.tw ?? '', ...ALIASES.all(u.id)].map(normalize).filter(Boolean), kana: normalize(u.kana) },
+    ]),
+  ))
 
 /**
  * 名稱或假名包含關鍵字的角色；沒有關鍵字就全部。
@@ -174,8 +192,9 @@ const SEARCH_KEYS = new Map(
 export function searchUnits(query: string, units: Unit[] = UNITS): Unit[] {
   const q = normalize(query)
   if (!q) return units
+  const keys = getSearchKeys()
   const rank = (u: Unit) => {
-    const { names, kana } = SEARCH_KEYS.get(u.id) ?? { names: [normalize(u.jp)], kana: normalize(u.kana) }
+    const { names, kana } = keys.get(u.id) ?? { names: [normalize(u.jp)], kana: normalize(u.kana) }
     if (names.includes(q)) return 0
     if (kana === q || names.some((k) => k.startsWith(q))) return 1
     if (kana.includes(q) || names.some((k) => k.includes(q))) return 2

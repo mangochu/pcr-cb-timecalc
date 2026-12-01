@@ -11,14 +11,13 @@ const entries = defineModel<HistoryEntry[]>('entries', { required: true })
 defineProps<{ currentId?: string | null }>()
 const emit = defineEmits<{ load: [entry: HistoryEntry]; remove: [id: string]; clear: []; export: []; import: [] }>()
 
-// 24 小時制比「下午05:38」短，紀錄列才放得下
-const dateFormat = new Intl.DateTimeFormat('zh-TW', {
-  month: 'numeric',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
+// 「11/30 17:38」：24 小時制比「下午05:38」短，紀錄列才放得下。
+// 自己組字串、不用 Intl.DateTimeFormat：第一次建立要載入語系資料，會拖慢開頁面
+const pad = (n: number) => String(n).padStart(2, '0')
+function formatDate(time: number): string {
+  const d = new Date(time)
+  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
 
 function confirmClear() {
   if (confirm('確定要清除所有紀錄嗎？')) emit('clear')
@@ -100,7 +99,7 @@ async function focusRenameButton(id: string) {
           </svg>
         </button>
         <div v-if="editingId === e.id" class="history-main editing">
-          <span class="history-date">{{ dateFormat.format(e.savedAt) }}</span>
+          <span class="history-date">{{ formatDate(e.savedAt) }}</span>
           <span class="history-line">
             <span class="history-time">{{ formatTime(e.remaining) }}</span>
             <input
@@ -124,7 +123,7 @@ async function focusRenameButton(id: string) {
           :aria-current="e.id === currentId ? 'true' : undefined"
           @click="emit('load', e)"
         >
-          <span class="history-date">{{ dateFormat.format(e.savedAt) }}</span>
+          <span class="history-date">{{ formatDate(e.savedAt) }}</span>
           <span class="history-line">
             <span class="history-time">{{ formatTime(e.remaining) }}</span>
             <span class="history-title">{{ e.title || '（未命名）' }}</span>
