@@ -6,6 +6,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-03',
+    items: [
+      '新增「分享隊伍」（最上方圖片辨識右邊）：把隊伍頭像和時間軸整理成一張圖片，可以選換算結果或完整時間軸、淺色或深色，能下載、複製，手機上可以直接分享到聊天 App',
+      '時間軸在 O/X 後面只寫 ON／OFF 的（例如「0:58 泳黑 [ XXOOX ] ON」），ON／OFF 改變時也會上色',
+    ],
+  },
+  {
     date: '2026-12-01',
     items: [
       '網站名稱改為「戰隊戰出刀工具」，副標「公主連結 補償刀秒數計算」',

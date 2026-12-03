@@ -7,6 +7,7 @@ import OcrPanel from './components/OcrPanel.vue'
 import HistoryPanel from './components/HistoryPanel.vue'
 import ExportDialog from './components/ExportDialog.vue'
 import ImportDialog from './components/ImportDialog.vue'
+import ShareImageDialog from './components/ShareImageDialog.vue'
 import type { SharedEntry } from './lib/share'
 import HighlightedTimeline from './components/HighlightedTimeline.vue'
 import ExpandButton from './components/ExpandButton.vue'
@@ -221,6 +222,12 @@ function confirmSave(overwrite: boolean) {
 
 const exportDialog = ref<InstanceType<typeof ExportDialog>>()
 const importDialog = ref<InstanceType<typeof ImportDialog>>()
+const shareImageDialog = ref<InstanceType<typeof ShareImageDialog>>()
+
+function openShareImage() {
+  if (!input.value.trim()) return
+  shareImageDialog.value?.open(loadedEntry.value?.title ?? history.findTitle(input.value) ?? defaultTitle(input.value))
+}
 
 function onImport(items: SharedEntry[]) {
   const { added, skipped } = history.importEntries(items)
@@ -332,6 +339,24 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
               </g>
             </svg>
             <span class="header-label">圖片辨識</span>
+          </button>
+          <button
+            type="button"
+            class="header-button"
+            :disabled="!input.trim()"
+            :title="input.trim() ? '把隊伍和時間軸整理成一張圖片' : '先放入時間軸才能分享'"
+            @click="openShareImage"
+          >
+            <!-- 分享圖示（Lucide share-2，ISC 授權） -->
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" />
+              </g>
+            </svg>
+            <span class="header-label">分享隊伍</span>
           </button>
           <button type="button" class="header-button" title="設定" @click="settingsDialog?.open()">
             <!-- 齒輪圖示（Lucide settings，ISC 授權） -->
@@ -535,6 +560,18 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     v-model:report-names="reportNames"
   />
   <ExportDialog ref="exportDialog" :entries="historyEntries" @toast="showToast" />
+  <ShareImageDialog
+    ref="shareImageDialog"
+    :input="input"
+    :result="result?.text ?? null"
+    :remaining="remaining"
+    :team="team"
+    :pending-count="teamPending.length"
+    :star6-by-default="star6ByDefault"
+    :color-time="colorTime"
+    :color-ops="colorOps"
+    @toast="showToast"
+  />
   <ImportDialog ref="importDialog" :count="historyEntries.length" :has="history.has" @import="onImport" />
 
   <dialog ref="saveDialog" class="dialog" aria-labelledby="save-dialog-title">

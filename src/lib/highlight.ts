@@ -12,7 +12,10 @@ export type Token =
 const OX_SOURCE = '(?<![A-Za-z0-9])[OoXx]{5}(?=$|[^A-Za-z0-9]|[Aa][Uu][Tt][Oo])'
 // auto on/off，容許 "autoon"、"Auto.on"、全大寫
 const AUTO_SOURCE = '[Aa][Uu][Tt][Oo][\\s.]*([Oo][Nn]|[Oo][Ff][Ff])(?![A-Za-z])'
-const OPERATION_RE = new RegExp(`(${OX_SOURCE})|${AUTO_SOURCE}`, 'g')
+// 沒寫 auto、只在行尾放 ON/OFF 的 auto 欄（"0:58 泳黑 [ XXOOX ] ON"）；
+// 只有緊跟在 O/X 後面（中間只有空白、右括號）才算，避免把「駕碧 on」這類說明當成 auto
+const BARE_AUTO_SOURCE = '(?<=[\\s\\]】)）」])([Oo][Nn]|[Oo][Ff][Ff])(?=\\s*$)'
+const OPERATION_RE = new RegExp(`(${OX_SOURCE})|${AUTO_SOURCE}|${BARE_AUTO_SOURCE}`, 'g')
 
 /**
  * 把時間軸切成上色用的 token：行首時間、操作（O/X）、auto on/off、其他文字。
@@ -42,14 +45,21 @@ export function highlightTimeline(text: string): Token[][] {
     }
 
     let last = 0
+    let oxEnd = -1
     for (const om of rest.matchAll(OPERATION_RE)) {
-      const [match, ox, auto] = om
+      const [match, ox, auto, bare] = om
+      if (bare && (oxEnd < 0 || !/^[\s\]】)）」]*$/.test(rest.slice(oxEnd, om.index)))) continue
       if (om.index > last) tokens.push({ type: 'text', text: rest.slice(last, om.index) })
       if (ox) {
         const before = prev
         const state = ox.toUpperCase()
         tokens.push({ type: 'ox', text: ox, changed: [...state].map((c, i) => before !== null && c !== before[i]) })
         prev = state
+        oxEnd = om.index + match.length
+      } else if (bare) {
+        const state = bare.toLowerCase()
+        tokens.push({ type: 'auto', text: bare, changed: state !== prevAuto })
+        prevAuto = state
       } else {
         // 只有 on/off 本身上色，"Auto " 當一般文字
         const state = auto.toLowerCase()

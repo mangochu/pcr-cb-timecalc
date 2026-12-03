@@ -137,6 +137,36 @@ P.S.這組跟另一組闇法傷害差不多`
   })
 })
 
+describe('bare ON/OFF auto column', () => {
+  it('treats a trailing ON/OFF after the O/X set as auto', () => {
+    const text = `時間 行動/施放UB S SET 狀態[泳千 / 晶α /公望 / 泳爱 /泳黑 ] AUTO
+1:30 戰鬥開始 [ OXOOO ] ON
+1:18 泳爱 [ OOOOO ] ON
+1:01 泳千 [ OXOOX ] OFF
+0:58 泳黑 [ XXOOX ] ON
+0:48 公望 [ XXXOO ] ON`
+    expect(show(highlightTimeline(text))).toEqual([
+      '時間 行動/施放UB S SET 狀態[泳千 / 晶α /公望 / 泳爱 /泳黑 ] AUTO',
+      '[1:30] 戰鬥開始 [ OXOOO ] *ON*',
+      '[1:18] 泳爱 [ O*O*OOO ] ON',
+      '[1:01] 泳千 [ O*X*OO*X* ] *OFF*',
+      '[0:58] 泳黑 [ *X*XOOX ] *ON*',
+      '[0:48] 公望 [ XX*X*O*O* ] ON',
+    ])
+  })
+
+  it('ignores on/off without an O/X set before it or not at the end of the line', () => {
+    const text = `1:30 泳千 on
+1:10 泳千 OOXOO 駕碧 on，新可 off
+1:00 泳千 OOXOX on`
+    expect(show(highlightTimeline(text))).toEqual([
+      '[1:30] 泳千 on',
+      '[1:10] 泳千 OOXOO 駕碧 on，新可 off',
+      '[1:00] 泳千 OOXO*X* *on*',
+    ])
+  })
+})
+
 describe('marked times', () => {
   it('colors the time after a ★ marker', () => {
     const text = `　 110 泳菜 → oxoox
