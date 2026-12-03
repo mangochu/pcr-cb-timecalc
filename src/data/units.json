@@ -1,5 +1,5 @@
 {
-  "versions": {"jp":"10071800","tw":"620012"},
+  "versions": {"jp":"10071800","tw":"620014"},
   "units": [
     {"id":100101,"jp":"ヒヨリ","kana":"ひより","tw":"日和","range":200,"element":1,"attackType":1,"role":1,"icons":[3,6]},
     {"id":100201,"jp":"ユイ","kana":"ゆい","tw":"優衣","range":800,"element":4,"attackType":2,"role":6,"icons":[3,6]},
