@@ -114,7 +114,8 @@ function download() {
 async function share() {
   if (!file.value) return
   try {
-    await navigator.share({ files: [file.value], title: title.value })
+    // 只分享圖片：加上 title／text 的話，有些聊天 App 會把標題另外當成一則文字訊息送出
+    await navigator.share({ files: [file.value] })
   } catch (e) {
     // 使用者自己取消不算失敗
     if ((e as Error).name !== 'AbortError') emit('toast', '分享失敗，請改用下載')
