@@ -129,10 +129,25 @@ function loadAttributes(path: string, fp: AttributeFingerprint): UnitAttributes 
   }
 }
 
-/** 下載一張頭像並縮小；上游還沒有這張圖（404）就回傳 false */
+/**
+ * 下載一張頭像並縮小；上游還沒有這張圖（404）就回傳 false。
+ * 上游的 Cloudflare 偶爾對個別圖片回 5xx（520、525 之類，常見於剛出的新角色），
+ * 重試幾次還是不行就先跳過，下次排程會再補抓，不要讓整次更新失敗
+ */
 async function downloadIcon(id: number): Promise<boolean> {
-  const res = await fetch(ICON_URL(id), { headers: HEADERS })
+  let res: Response | undefined
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    res = await fetch(ICON_URL(id), { headers: HEADERS })
+    if (res.status < 500) break
+    await res.body?.cancel()
+    if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 2000))
+  }
+  if (!res) return false
   if (res.status === 404) return false
+  if (res.status >= 500) {
+    console.warn(`頭像暫時抓不到 ${res.status}，先跳過：${ICON_URL(id)}`)
+    return false
+  }
   if (!res.ok) throw new Error(`頭像下載失敗 ${res.status}：${ICON_URL(id)}`)
   if (!res.headers.get('content-type')?.startsWith('image/')) throw new Error(`頭像不是圖片：${ICON_URL(id)}`)
   const out = await sharp(Buffer.from(await res.arrayBuffer()))
