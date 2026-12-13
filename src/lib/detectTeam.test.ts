@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { answersPending, choiceName, createDetector, detectTeam, lineHeads, resolveVersions } from './detectTeam'
+import {
+  answersPending,
+  choiceName,
+  convertNames,
+  createDetector,
+  createNameConverter,
+  detectTeam,
+  lineHeads,
+  resolveVersions,
+} from './detectTeam'
 import aliasesFile from '../data/unitAliases.json'
 import { baseName as baseOf, createAliases, versionOf } from './units'
 import { ALIASES, getUnit, normalize, searchUnits, UNITS } from './units'
@@ -225,6 +234,42 @@ describe('CN server names', () => {
     expect(team('探索者真步>OOOOO')).toEqual([MAHO_EXPLORER])
     expect(team('星幽优衣>OOOOO')).toEqual([idOf('優衣（星素）')])
     expect(pending('佩可莉姆>OOOOO')[0].candidates).toContain(PECO)
+  })
+})
+
+describe('convertNames', () => {
+  const convert = createNameConverter(
+    UNITS,
+    createAliases(UNITS, {
+      names: { 凱留: ['黑貓', '黑'], 伊緒: ['老師'], 璃乃: ['妹妹'], 茜里: ['妹妹'], 貪吃佩可: ['peko'] },
+      versions: { 夏日: ['泳'] },
+    }).all,
+  )
+
+  it('writes the full name for a specific version and only the name for a bare one', () => {
+    const text = '1:10 泳黑 → XOOOO\n0:50 黑貓+凱留（夏日）>OOXOO'
+    expect(convert(text, 'cn')).toEqual({ text: '1:10 凯露（夏日） → XOOOO\n0:50 凯露+凯露（夏日）>OOXOO', count: 3 })
+    expect(convert(text, 'jp').text).toBe('1:10 キャル（サマー） → XOOOO\n0:50 キャル+キャル（サマー）>OOXOO')
+  })
+
+  it('converts from any language, keeping what follows the name', () => {
+    expect(convert('0:30 キャル（サマー）ub 佩可莉姆>OOOOO', 'tw').text).toBe('0:30 凱留（夏日）ub 貪吃佩可>OOOOO')
+    // 半形片假名：正規化後長度不同，也要換對範圍
+    expect(convert('0:58 ﾍﾟｺﾘｰﾇ>OOXOO', 'tw').text).toBe('0:58 貪吃佩可>OOXOO')
+  })
+
+  it('leaves ordinary words, nicknames of several characters, Latin nicknames and sound guesses alone', () => {
+    const text = 'CR:15/15/0/15/3 老師的軸 boss auto\n0:45 妹妹>OOXOO peko\n0:20 純粹 其他 開場\n0:10 伊利亞'
+    expect(convert(text, 'tw')).toEqual({ text, count: 0 })
+  })
+
+  it('counts nothing when the names are already official', () => {
+    expect(convert('0:10 凱留（夏日）>OOOOO', 'tw')).toEqual({ text: '0:10 凱留（夏日）>OOOOO', count: 0 })
+  })
+
+  it('uses the real data through convertNames', () => {
+    expect(convertNames('0:10 泳黑>OOOOO', 'jp').text).toBe('0:10 キャル（サマー）>OOOOO')
+    expect(convertNames('', 'jp')).toEqual({ text: '', count: 0 })
   })
 })
 

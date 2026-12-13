@@ -113,10 +113,10 @@ export interface Aliases {
 /** 角色名的語言：台服（繁中）、國服（簡中）、日服 */
 export type NameLang = 'tw' | 'cn' | 'jp'
 
-export const NAME_LANGS: { value: NameLang; label: string }[] = [
-  { value: 'tw', label: '繁體中文' },
-  { value: 'cn', label: '简体中文' },
-  { value: 'jp', label: '日本語' },
+export const NAME_LANGS: { value: NameLang; label: string; short: string }[] = [
+  { value: 'tw', label: '繁體中文', short: '繁中' },
+  { value: 'cn', label: '简体中文', short: '简中' },
+  { value: 'jp', label: '日本語', short: '日文' },
 ]
 
 /**
@@ -133,14 +133,33 @@ function versionPairs(units: Unit[], lang: 'tw' | 'cn'): Map<string, string> {
   return pairs
 }
 
-/** 日文名（不含版本）→ 台服／國服名（不含版本），從同一隻角色有官方譯名的版本配出來 */
-function basePairs(units: Unit[], lang: 'tw' | 'cn'): Map<string, string> {
-  const pairs = new Map<string, string>()
+/** 同一個日文名（不含版本）的角色有哪些譯名：台服名（不含版本）→ 台服／國服名（不含版本） */
+type BaseNames = Map<string, Map<string, string>>
+
+/**
+ * 從有官方譯名的版本配出日文名對應的譯名。
+ * 同一個日文名可能是不同角色（マホ 是真步，也是合作角色真穗），所以再用台服名分開
+ */
+function basePairs(units: Unit[], lang: 'tw' | 'cn'): BaseNames {
+  const pairs: BaseNames = new Map()
   for (const u of units) {
     const local = u[lang]
-    if (local && !pairs.has(baseName(u.jp))) pairs.set(baseName(u.jp), baseName(local))
+    if (!local) continue
+    const byTw = pairs.get(baseName(u.jp)) ?? new Map<string, string>()
+    pairs.set(baseName(u.jp), byTw)
+    const tw = baseName(u.tw ?? '')
+    if (!byTw.has(tw)) byTw.set(tw, baseName(local))
   }
   return pairs
+}
+
+/** 這隻角色在 bases 裡的譯名：有台服名就要台服名也一樣；沒有台服名就要同一個日文名的譯名都一樣 */
+function baseFor(unit: Unit, bases: BaseNames): string | undefined {
+  const byTw = bases.get(baseName(unit.jp))
+  if (!byTw) return undefined
+  if (unit.tw) return byTw.get(baseName(unit.tw))
+  const names = new Set(byTw.values())
+  return names.size === 1 ? [...names][0] : undefined
 }
 
 export function createAliases(units: Unit[], file: AliasesFile): Aliases {
@@ -180,7 +199,7 @@ export function createAliases(units: Unit[], file: AliasesFile): Aliases {
 export const ALIASES = createAliases(UNITS, aliasesFile)
 
 /** 第一次用到其他語言的名字才建立 */
-let localPairs: Record<'tw' | 'cn', { bases: Map<string, string>; versions: Map<string, string> }> | undefined
+let localPairs: Record<'tw' | 'cn', { bases: BaseNames; versions: Map<string, string> }> | undefined
 const getLocalPairs = () =>
   (localPairs ??= {
     tw: { bases: basePairs(UNITS, 'tw'), versions: versionPairs(UNITS, 'tw') },
@@ -193,7 +212,7 @@ const getLocalPairs = () =>
  */
 function composedName(unit: Unit, lang: 'tw' | 'cn'): string | undefined {
   const { bases, versions } = getLocalPairs()[lang]
-  const base = bases.get(baseName(unit.jp))
+  const base = baseFor(unit, bases)
   if (!base) return undefined
   const jpVersion = versionOf(unit.jp)
   if (!jpVersion) return base

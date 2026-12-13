@@ -108,7 +108,7 @@ const buildTime = (() => {
             {{ l.label }}
           </button>
         </div>
-        <p class="settings-hint">隊伍、選角視窗和分享圖片用哪個版本的官方角色名；還沒有官方譯名的角色會用最接近的寫法。</p>
+        <p class="settings-hint">隊伍、選角視窗和分享圖片用哪個版本的官方角色名，完整時間軸的「換成…名」也換成這個語言；還沒有官方譯名的角色會用最接近的寫法。</p>
       </fieldset>
 
       <fieldset class="settings-section">

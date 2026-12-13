@@ -128,15 +128,15 @@ const isCjk = (c: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Kataka
  * 只有一個字的名字（碧、霞、純…）和暱稱後面不能再接漢字或假名，
  * 不然「純粹」會被當成「純」、「老師的軸」會被當成伊緒。
  */
-function matchToken(token: string, dict: Dictionary, maxKeyLength: number): { ids: number[]; key: string } | undefined {
+function matchToken(token: string, dict: Dictionary, maxKeyLength: number): Omit<MatchResult, 'guess'> | undefined {
   const exact = dict.ids.get(token)
-  if (exact) return { ids: exact, key: token }
+  if (exact) return { ids: exact, key: token, length: token.length }
   for (let len = Math.min(token.length - 1, maxKeyLength); len >= 1; len--) {
     const key = token.slice(0, len)
     const ids = dict.ids.get(key)
     if (!ids) continue
     if ((len === 1 || dict.strict.has(key)) && isCjk(token[len])) continue
-    return { ids, key }
+    return { ids, key, length: len }
   }
   return undefined
 }
@@ -189,7 +189,7 @@ function createSoundMatcher(dict: Map<string, number[]>, readings: Readings) {
     return [...found].sort((a, b) => a - b).map((index) => keys[index])
   }
 
-  return (token: string): { ids: number[]; key: string } | undefined => {
+  return (token: string): Omit<MatchResult, 'guess'> | undefined => {
     if (!HAN.test(token)) return undefined
     for (let len = Math.min(token.length, maxLength); len >= 2; len--) {
       if (len < token.length && isCjk(token[len])) continue
@@ -197,7 +197,7 @@ function createSoundMatcher(dict: Map<string, number[]>, readings: Readings) {
       const hits = candidates(len, head[0]).filter((k) => [...k].every((c, i) => sameSound(head[i], c)))
       if (!hits.length) continue
       const ids = new Set(hits.map((k) => dict.get(k)!.join()))
-      return ids.size === 1 ? { ids: dict.get(hits[0])!, key: hits[0] } : undefined
+      return ids.size === 1 ? { ids: dict.get(hits[0])!, key: hits[0], length: len } : undefined
     }
     return undefined
   }
@@ -220,33 +220,80 @@ interface Mention {
   key: string
 }
 
-type MatchResult = { ids: number[]; key: string; guess?: SoundGuess }
+interface MatchResult {
+  ids: number[]
+  /** 對到的字典 key（正規化過） */
+  key: string
+  /** 從 token 開頭算起對到幾個字（正規化後的字數） */
+  length: number
+  guess?: SoundGuess
+}
 type Matcher = (raw: string) => MatchResult | undefined
 
-/** 找出時間軸裡提到的角色（同一組候選算同一個），依出現次數取前 5 個，再依第一次出現排序 */
-function findMentions(text: string, match: Matcher): Mention[] {
+/** 時間軸裡的一個角色名：原文的位置和對到的角色 */
+interface NameHit extends MatchResult {
+  /** 在原文的起點、終點（UTF-16 位置） */
+  start: number
+  end: number
+}
+
+/**
+ * 正規化前的 raw 要取多長，正規化之後才剛好是 head。
+ * 正規化會改變長度（半形假名的濁音合併、拿掉中點），所以從短到長試
+ */
+function rawLength(raw: string, head: string): number | undefined {
+  for (let r = 1; r <= raw.length; r++) if (normalize(raw.slice(0, r)) === head) return r
+  return undefined
+}
+
+/** 用分隔符號切開，留著每一段在原文的位置 */
+function splitWithOffsets(text: string, separator: RegExp, offset: number): { text: string; start: number }[] {
+  const out: { text: string; start: number }[] = []
+  const re = new RegExp(separator.source, 'g')
+  let last = 0
+  for (const m of text.matchAll(re)) {
+    out.push({ text: text.slice(last, m.index), start: offset + last })
+    last = m.index + m[0].length
+  }
+  out.push({ text: text.slice(last), start: offset + last })
+  return out
+}
+
+/** 找出時間軸裡每一個角色名，依出現順序 */
+function scanNames(text: string, match: Matcher): NameHit[] {
+  const hits: NameHit[] = []
+  const add = (raw: string, start: number, hit: MatchResult) => {
+    const head = normalize(raw).slice(0, hit.length)
+    const length = rawLength(raw, head) ?? raw.length
+    hits.push({ ...hit, start, end: start + length })
+  }
+  for (const line of splitWithOffsets(text, /\r?\n/, 0)) {
+    for (const segment of splitWithOffsets(line.text, TOKEN_SEPARATOR, line.start)) {
+      // 先整段（含括號）找最長的名字開頭：「碧（露營）」「碧（露營）ub」才對得到版本
+      const whole = match(segment.text)
+      if (whole) {
+        add(segment.text, segment.start, whole)
+        continue
+      }
+      for (const piece of splitWithOffsets(segment.text, PAREN, segment.start)) {
+        const hit = match(piece.text)
+        if (hit) add(piece.text, piece.start, hit)
+      }
+    }
+  }
+  return hits
+}
+
+/** 時間軸裡提到的角色（同一組候選算同一個），依出現次數取前 5 個，再依第一次出現排序 */
+function findMentions(hits: NameHit[]): Mention[] {
   const found = new Map<string, Mention>()
   let order = 0
-  const add = ({ ids: candidates, key: name, guess }: MatchResult) => {
+  for (const { ids: candidates, key: name, guess } of hits) {
     const key = candidates.join()
     const hit = found.get(key) ?? { candidates, count: 0, first: order++, guesses: [], key: name }
     found.set(key, hit)
     hit.count++
     if (guess && !hit.guesses.some((g) => g.written === guess.written)) hit.guesses.push(guess)
-  }
-  for (const line of text.split(/\r?\n/)) {
-    for (const segment of line.split(TOKEN_SEPARATOR)) {
-      // 先整段（含括號）找最長的名字開頭：「碧（露營）」「碧（露營）ub」才對得到版本
-      const whole = match(segment)
-      if (whole) {
-        add(whole)
-        continue
-      }
-      for (const raw of segment.split(PAREN)) {
-        const hit = match(raw)
-        if (hit) add(hit)
-      }
-    }
   }
   return [...found.values()]
     .sort((a, b) => b.count - a.count || a.first - b.first)
@@ -343,14 +390,14 @@ export function resolveVersions(
   return picks
 }
 
-/**
- * 建立偵測函式。角色、別名可以換掉，測試才不會跟著 unitAliases.json 的內容變
- */
-export function createDetector(
-  units: Unit[],
-  aliases: AliasesOf,
-  readings: Readings = readingsFile,
-): (text: string) => DetectedTeam {
+interface NameMatcher {
+  match: Matcher
+  byId: Map<number, Unit>
+  labels: Map<string, string>
+}
+
+/** 名稱字典和比對函式，偵測隊伍和換名共用 */
+function createNameMatcher(units: Unit[], aliases: AliasesOf, readings: Readings = readingsFile): NameMatcher {
   const dict = buildDictionary(units, aliases)
   const maxKeyLength = Math.max(...[...dict.ids.keys()].map((k) => k.length))
   const byId = new Map(units.map((u) => [u.id, u]))
@@ -374,8 +421,19 @@ export function createDetector(
     if (!hit) return undefined
     return { ...hit, guess: { written: raw.trim(), name: labels.get(hit.key) ?? hit.key } }
   }
+  return { match, byId, labels }
+}
+
+/**
+ * 建立偵測函式。角色、別名可以換掉，測試才不會跟著 unitAliases.json 的內容變
+ */
+export function createDetector(units: Unit[], aliases: AliasesOf, readings?: Readings): (text: string) => DetectedTeam {
+  return detectWith(createNameMatcher(units, aliases, readings))
+}
+
+function detectWith({ match, byId, labels }: NameMatcher): (text: string) => DetectedTeam {
   return (text) => {
-    const all = findMentions(text, match)
+    const all = findMentions(scanNames(text, match))
     // 同一隻同時有寫全名和只寫名字（「碧（露營）」和「碧」）：當成同一隻，不另外算
     const fixed = new Set(all.filter((m) => m.candidates.length === 1).map((m) => m.candidates[0]))
     const mentions = all.filter((m) => m.candidates.length === 1 || !m.candidates.some((id) => fixed.has(id)))
@@ -399,13 +457,66 @@ export function createDetector(
   }
 }
 
-let detector: ReturnType<typeof createDetector> | undefined
+/** 只有英文字母的寫法（peko、kkr、E）：可能是一般英文字，換名時不動 */
+const LATIN_ONLY = /^[\p{Script=Latin}\d\s]+$/u
+
+/** 換名的結果 */
+export interface ConvertedNames {
+  text: string
+  /** 換了幾個名字 */
+  count: number
+}
 
 /**
- * 從時間軸找出角色。字典有幾千個名字，建立很花時間：
- * 時間軸是空的（第一次打開）就不建，直接回傳空的，等有內容再建
+ * 把時間軸裡認得的角色名換成某一國的官方名：
+ * - 寫了版本（「泳黑」「凱留（夏日）」）：換成那個版本的全名（凯露（夏日））
+ * - 只寫名字、分不出版本（「凱留」「黑貓」）：只換名字（凯露），不替使用者決定版本
+ * - 暱稱對到不同角色（「妹妹」）、依讀音猜的、只有英文字母的寫法：不換
+ */
+function convertWith({ match, byId }: NameMatcher): (text: string, lang: NameLang) => ConvertedNames {
+  return (text, lang) => {
+    let out = ''
+    let last = 0
+    let count = 0
+    for (const hit of scanNames(text, match)) {
+      if (hit.guess) continue
+      const written = text.slice(hit.start, hit.end)
+      if (LATIN_ONLY.test(written)) continue
+      const units = hit.ids.map((id) => byId.get(id)).filter((u): u is Unit => u !== undefined)
+      const names = new Set(units.map((u) => (units.length === 1 ? displayName(u, lang) : baseName(displayName(u, lang)))))
+      if (names.size !== 1) continue
+      const [name] = names
+      if (name === written) continue
+      out += text.slice(last, hit.start) + name
+      last = hit.end
+      count++
+    }
+    return { text: out + text.slice(last), count }
+  }
+}
+
+/** 換名函式；角色、別名可以換掉，測試才不會跟著 unitAliases.json 的內容變 */
+export function createNameConverter(units: Unit[], aliases: AliasesOf, readings?: Readings) {
+  return convertWith(createNameMatcher(units, aliases, readings))
+}
+
+let matcher: NameMatcher | undefined
+let detector: ReturnType<typeof detectWith> | undefined
+let converter: ReturnType<typeof convertWith> | undefined
+/** 字典有幾千個名字，建立很花時間：第一次用到才建，偵測和換名共用 */
+const getMatcher = () => (matcher ??= createNameMatcher(UNITS, ALIASES.all))
+
+/**
+ * 從時間軸找出角色。
+ * 時間軸是空的（第一次打開）就不建字典，直接回傳空的，等有內容再建
  */
 export function detectTeam(text: string): DetectedTeam {
   if (!text.trim()) return { team: [], pending: [], guesses: [], choices: [], unknown: [] }
-  return (detector ??= createDetector(UNITS, ALIASES.all))(text)
+  return (detector ??= detectWith(getMatcher()))(text)
+}
+
+/** 把時間軸裡的角色名換成某一國的官方名（見 convertWith） */
+export function convertNames(text: string, lang: NameLang): ConvertedNames {
+  if (!text.trim()) return { text, count: 0 }
+  return (converter ??= convertWith(getMatcher()))(text, lang)
 }

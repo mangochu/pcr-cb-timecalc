@@ -79,6 +79,8 @@ describe('displayName', () => {
 
   it('converts the Taiwanese name to simplified when the character is not in the CN server', () => {
     expect(displayName(byJp('ネビア'), 'cn')).toBe('涅比亚')
+    // 合作角色真穗的日文名也是マホ，不能借用真步的國服名
+    expect(displayName(byJp('マホ（ガルパン）'), 'cn')).toBe('真穗（少战）')
   })
 })
 
