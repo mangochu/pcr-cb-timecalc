@@ -271,6 +271,14 @@ describe('convertNames', () => {
     expect(convertNames('0:10 泳黑>OOOOO', 'jp').text).toBe('0:10 キャル（サマー）>OOOOO')
     expect(convertNames('', 'jp')).toEqual({ text: '', count: 0 })
   })
+
+  it('reads JP short names seen in real timelines', () => {
+    const tw = (name: string) => convertNames(`0:10 ${name}>OOOOO`, 'tw').text.slice(5, -6)
+    expect(tw('ルイズ')).toBe('露易絲瑪莉')
+    // 「クレ」加上原本的「水」前綴
+    expect(tw('水クレ')).toBe('克蕾琪塔（夏日）')
+    expect(tw('ニャル')).toBe('凱留（新年）')
+  })
 })
 
 describe('choiceName', () => {
