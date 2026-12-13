@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { star6ByDefault } from '../composables/useSettings'
+import { nameLang, star6ByDefault } from '../composables/useSettings'
 import { closeOnBackdrop } from '../lib/dialog'
-import { answersPending, type PendingChoice, type SoundGuess } from '../lib/detectTeam'
+import { answersPending, choiceName, type PendingChoice, type SoundGuess } from '../lib/detectTeam'
 import {
   ATTACK_TYPES,
   displayName,
   ELEMENTS,
   getUnit,
   mainElement,
+  otherNames,
   POSITIONS,
   positionOf,
   ROLES,
@@ -168,7 +169,7 @@ function pickFirst() {
 
 const nameOf = (id: number) => {
   const unit = getUnit(id)
-  return unit ? displayName(unit) : '未知角色'
+  return unit ? displayName(unit, nameLang.value) : '未知角色'
 }
 </script>
 
@@ -187,11 +188,11 @@ const nameOf = (id: number) => {
             <span class="unit-icon placeholder">+</span>
           </li>
           <li v-for="p in pending" :key="`pending-${p.candidates.join()}`" class="team-slot pending">
-            <button type="button" class="team-slot-remove" :aria-label="`移除${p.name}`" title="移除" @click="dropPending(p)">
+            <button type="button" class="team-slot-remove" :aria-label="`移除${choiceName(p, nameLang)}`" title="移除" @click="dropPending(p)">
               <span class="unit-icon placeholder">?</span>
               <span class="team-slot-x" aria-hidden="true">✕</span>
             </button>
-            <span class="team-slot-name" :title="p.name">{{ p.name }}</span>
+            <span class="team-slot-name" :title="choiceName(p, nameLang)">{{ choiceName(p, nameLang) }}</span>
           </li>
           <template v-for="m in sorted" :key="m.id">
             <li class="team-slot">
@@ -227,14 +228,14 @@ const nameOf = (id: number) => {
         v-for="p in pendingOptions"
         :key="`choose-${p.candidates.join()}`"
         class="team-suggested team-choose"
-        :aria-label="`選擇${p.name}的版本`"
+        :aria-label="`選擇${choiceName(p, nameLang)}的版本`"
       >
-        <h3 class="settings-hint">時間軸只寫「{{ p.name }}」，選是哪個版本：</h3>
+        <h3 class="settings-hint">時間軸只寫「{{ choiceName(p, nameLang) }}」，選是哪個版本：</h3>
         <ul class="unit-grid unit-row">
           <li v-for="unit in p.units" :key="unit.id">
-            <button type="button" class="unit-option" :title="unit.tw ? `${unit.tw}（${unit.jp}）` : unit.jp" @click="choose(unit.id)">
+            <button type="button" class="unit-option" :title="otherNames(unit, nameLang)" @click="choose(unit.id)">
               <UnitIcon :id="unit.id" />
-              <span class="unit-option-name">{{ displayName(unit) }}</span>
+              <span class="unit-option-name">{{ displayName(unit, nameLang) }}</span>
             </button>
           </li>
         </ul>
@@ -249,11 +250,11 @@ const nameOf = (id: number) => {
               class="unit-option"
               :aria-pressed="selected.has(unit.id)"
               :disabled="full && !selected.has(unit.id) && !resolvesPending(unit.id)"
-              :title="unit.tw ? `${unit.tw}（${unit.jp}）` : unit.jp"
+              :title="otherNames(unit, nameLang)"
               @click="toggle(unit)"
             >
               <UnitIcon :id="unit.id" />
-              <span class="unit-option-name">{{ displayName(unit) }}</span>
+              <span class="unit-option-name">{{ displayName(unit, nameLang) }}</span>
             </button>
           </li>
         </ul>
@@ -339,11 +340,11 @@ const nameOf = (id: number) => {
             class="unit-option"
             :aria-pressed="selected.has(unit.id)"
             :disabled="full && !selected.has(unit.id) && !resolvesPending(unit.id)"
-            :title="unit.tw ? `${unit.tw}（${unit.jp}）` : unit.jp"
+            :title="otherNames(unit, nameLang)"
             @click="toggle(unit)"
           >
             <UnitIcon :id="unit.id" />
-            <span class="unit-option-name">{{ displayName(unit) }}</span>
+            <span class="unit-option-name">{{ displayName(unit, nameLang) }}</span>
           </button>
         </li>
         <li v-if="!results.length" class="muted unit-grid-empty">

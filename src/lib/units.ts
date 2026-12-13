@@ -9,7 +9,10 @@ export interface Unit {
   id: number
   jp: string
   kana: string
+  /** 台服正式譯名，台服還沒出的角色沒有 */
   tw?: string
+  /** 國服正式譯名（簡體），國服還沒出的角色沒有 */
+  cn?: string
   /** 站位值，越小站越前面 */
   range: number
   /** 屬性 1～5，見 ELEMENTS；雙人角色的個別成員沒有 */
@@ -107,23 +110,43 @@ export interface Aliases {
   all: (id: number) => string[]
 }
 
+/** 角色名的語言：台服（繁中）、國服（簡中）、日服 */
+export type NameLang = 'tw' | 'cn' | 'jp'
+
+export const NAME_LANGS: { value: NameLang; label: string }[] = [
+  { value: 'tw', label: '繁體中文' },
+  { value: 'cn', label: '简体中文' },
+  { value: 'jp', label: '日本語' },
+]
+
 /**
- * 日文版本名 → 台服版本名（サマー → 夏日），從兩邊都有的角色配出來。
+ * 日文版本名 → 台服／國服版本名（サマー → 夏日），從兩邊都有的角色配出來。
  * 台服還沒出的角色（ヴァンピィ（サマー））靠這個也能用台服的版本名和其他叫法
  */
-function versionPairs(units: Unit[]): Map<string, string> {
+function versionPairs(units: Unit[], lang: 'tw' | 'cn'): Map<string, string> {
   const pairs = new Map<string, string>()
   for (const u of units) {
     const jp = versionOf(u.jp)
-    const tw = u.tw ? versionOf(u.tw) : undefined
-    if (jp && tw && !pairs.has(jp)) pairs.set(jp, tw)
+    const local = u[lang] ? versionOf(u[lang]) : undefined
+    if (jp && local && !pairs.has(jp)) pairs.set(jp, local)
+  }
+  return pairs
+}
+
+/** 日文名（不含版本）→ 台服／國服名（不含版本），從同一隻角色有官方譯名的版本配出來 */
+function basePairs(units: Unit[], lang: 'tw' | 'cn'): Map<string, string> {
+  const pairs = new Map<string, string>()
+  for (const u of units) {
+    const local = u[lang]
+    if (local && !pairs.has(baseName(u.jp))) pairs.set(baseName(u.jp), baseName(local))
   }
   return pairs
 }
 
 export function createAliases(units: Unit[], file: AliasesFile): Aliases {
   const named = (name: string | undefined) => (name ? (file.names[name] ?? []) : [])
-  const twVersionOf = versionPairs(units)
+  const twVersionOf = versionPairs(units, 'tw')
+  const cnVersionOf = versionPairs(units, 'cn')
   const exact = new Map<number, string[]>()
   const all = new Map<number, string[]>()
   for (const u of units) {
@@ -134,8 +157,15 @@ export function createAliases(units: Unit[], file: AliasesFile): Aliases {
     // 台服、日文的版本名和名字交叉組合，混著寫（泳キャル、サマー凱留）也認得
     const jpVersion = versionOf(u.jp)
     const twVersion = (u.tw ? versionOf(u.tw) : undefined) ?? (jpVersion ? twVersionOf.get(jpVersion) : undefined)
-    const prefixes = [twVersion, jpVersion, ...[twVersion, jpVersion].flatMap((v) => (v ? (file.versions[v] ?? []) : []))]
-    const names = [...new Set([...[u.tw, u.jp].filter((n): n is string => !!n).map(baseName), ...nicknames])]
+    // 國服的版本名常常跟台服不一樣（探險家／探索者、星素／星幽）
+    const cnVersion = (u.cn ? versionOf(u.cn) : undefined) ?? (jpVersion ? cnVersionOf.get(jpVersion) : undefined)
+    const prefixes = [
+      twVersion,
+      jpVersion,
+      cnVersion,
+      ...[twVersion, jpVersion].flatMap((v) => (v ? (file.versions[v] ?? []) : [])),
+    ]
+    const names = [...new Set([...[u.tw, u.cn, u.jp].filter((n): n is string => !!n).map(baseName), ...nicknames])]
     // 「名字（版本）」：伊利亚（新年）、キャル（夏日），跟台服全名同樣的寫法
     const combos = [
       ...[...new Set(prefixes)].flatMap((p) => (p ? names.map((n) => p + n) : [])),
@@ -149,9 +179,55 @@ export function createAliases(units: Unit[], file: AliasesFile): Aliases {
 
 export const ALIASES = createAliases(UNITS, aliasesFile)
 
-/** 顯示用名稱：台服正式譯名 → 手動補的暫譯名 → 日文名 */
-export function displayName(unit: Unit): string {
-  return unit.tw ?? ALIASES.exact(unit.id)[0] ?? unit.jp
+/** 第一次用到其他語言的名字才建立 */
+let localPairs: Record<'tw' | 'cn', { bases: Map<string, string>; versions: Map<string, string> }> | undefined
+const getLocalPairs = () =>
+  (localPairs ??= {
+    tw: { bases: basePairs(UNITS, 'tw'), versions: versionPairs(UNITS, 'tw') },
+    cn: { bases: basePairs(UNITS, 'cn'), versions: versionPairs(UNITS, 'cn') },
+  })
+
+/**
+ * 還沒有官方譯名的角色：用同一隻角色其他版本的譯名加上版本名
+ * （クルル（クリスマス）→ 库露露（圣诞节）），湊不出來就是 undefined
+ */
+function composedName(unit: Unit, lang: 'tw' | 'cn'): string | undefined {
+  const { bases, versions } = getLocalPairs()[lang]
+  const base = bases.get(baseName(unit.jp))
+  if (!base) return undefined
+  const jpVersion = versionOf(unit.jp)
+  if (!jpVersion) return base
+  // 國服還沒有這個版本：版本名用台服的轉簡體（佩可莉姆（阿斯特赖亚））
+  const twVersion = lang === 'cn' ? versionOf(displayName(unit, 'tw')) : undefined
+  const version = versions.get(jpVersion) ?? (twVersion && toSimplified(twVersion))
+  return version ? `${base}（${version}）` : undefined
+}
+
+/** 繁體換成簡體，只換角色名用得到的字（charFolds.json） */
+export const toSimplified = (text: string) => text.replace(/\p{Script=Han}/gu, (c) => FOLDS[c] ?? c)
+
+/**
+ * 顯示用名稱，依語言：
+ * - 繁中：台服譯名 → 手動補的暫譯名 → 其他版本的譯名＋版本名 → 日文名
+ * - 簡中：國服譯名 → 其他版本的譯名＋版本名 → 繁中的名字轉簡體 → 日文名
+ * - 日文：日文名
+ */
+export function displayName(unit: Unit, lang: NameLang = 'tw'): string {
+  if (lang === 'jp') return unit.jp
+  if (lang === 'cn') {
+    if (unit.cn) return unit.cn
+    const composed = composedName(unit, 'cn')
+    if (composed) return composed
+    const tw = displayName(unit, 'tw')
+    return tw === unit.jp ? tw : toSimplified(tw)
+  }
+  return unit.tw ?? ALIASES.exact(unit.id)[0] ?? composedName(unit, 'tw') ?? unit.jp
+}
+
+/** 角色的其他語言名字（滑鼠移上去時顯示），跟顯示的名字一樣的不列 */
+export function otherNames(unit: Unit, lang: NameLang): string {
+  const shown = displayName(unit, lang)
+  return [...new Set(NAME_LANGS.map((l) => displayName(unit, l.value)))].filter((n) => n !== shown).join('／')
 }
 
 /** 頭像網址；沒有 6 星圖的角色就算選了 6 星也用 3 星圖 */
@@ -201,7 +277,7 @@ const getSearchKeys = () =>
   (searchKeys ??= new Map(
     UNITS.map((u) => [
       u.id,
-      { names: [u.jp, u.tw ?? '', ...ALIASES.all(u.id)].map(normalize).filter(Boolean), kana: normalize(u.kana) },
+      { names: [u.jp, u.tw ?? '', u.cn ?? '', ...ALIASES.all(u.id)].map(normalize).filter(Boolean), kana: normalize(u.kana) },
     ]),
   ))
 

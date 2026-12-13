@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { PendingChoice } from '../lib/detectTeam'
+import { nameLang } from '../composables/useSettings'
+import { choiceName, type PendingChoice } from '../lib/detectTeam'
 import { displayName, getUnit, sortByPosition, TEAM_SIZE, type TeamMember } from '../lib/units'
 import UnitIcon from './UnitIcon.vue'
 
@@ -13,7 +14,7 @@ defineEmits<{ edit: [] }>()
 
 const nameOf = (id: number) => {
   const unit = getUnit(id)
-  return unit ? displayName(unit) : '未知角色'
+  return unit ? displayName(unit, nameLang.value) : '未知角色'
 }
 
 // 跟遊戲畫面一樣左邊是後排、右邊是前排，前排固定對齊最右邊。
@@ -24,7 +25,7 @@ const empty = computed(() => Math.max(0, TEAM_SIZE - props.team.length - props.p
 const summary = computed(() => {
   if (!props.team.length && !props.pending.length) return '還沒設定隊伍，點一下選角色'
   const parts = [`隊伍：${sorted.value.map((m) => nameOf(m.id)).join('、')}（左邊後排、右邊前排）`]
-  if (props.pending.length) parts.push(`${props.pending.map((p) => p.name).join('、')}還沒選版本`)
+  if (props.pending.length) parts.push(`${props.pending.map((p) => choiceName(p, nameLang.value)).join('、')}還沒選版本`)
   if (props.auto) parts.push('從時間軸自動帶入')
   return `${parts.join('，')}，點一下編輯`
 })
@@ -45,7 +46,7 @@ const summary = computed(() => {
       </span>
       <span v-for="p in pending" :key="`pending-${p.candidates.join()}`" class="team-slot pending">
         <span class="unit-icon placeholder">?</span>
-        <span class="team-slot-name" :title="p.name">{{ p.name }}</span>
+        <span class="team-slot-name" :title="choiceName(p, nameLang)">{{ choiceName(p, nameLang) }}</span>
       </span>
       <span v-for="m in sorted" :key="m.id" class="team-slot">
         <UnitIcon :id="m.id" :star6="m.star6" />

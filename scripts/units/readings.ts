@@ -106,6 +106,7 @@ export function writeMatchData(): boolean {
   const aliases = readAliases()
   const names = [
     ...units.map((u) => u.tw ?? ''),
+    ...units.map((u) => u.cn ?? ''),
     ...Object.values(aliases.names).flat(),
     ...Object.values(aliases.versions).flat(),
   ]

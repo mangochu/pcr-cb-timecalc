@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answersPending, createDetector, detectTeam, lineHeads, resolveVersions } from './detectTeam'
+import { answersPending, choiceName, createDetector, detectTeam, lineHeads, resolveVersions } from './detectTeam'
 import aliasesFile from '../data/unitAliases.json'
 import { baseName as baseOf, createAliases, versionOf } from './units'
 import { ALIASES, getUnit, normalize, searchUnits, UNITS } from './units'
@@ -158,7 +158,7 @@ describe('readings.json', () => {
   it('covers every character in the names (run pnpm readings after editing unitAliases.json)', () => {
     const covered = new Set(Object.values(readings).join(''))
     // 比對時名字會先換成簡體，兩種寫法都要查得到讀音
-    const raw = UNITS.flatMap((u) => [u.tw ?? '', ...ALIASES.all(u.id)]).join('')
+    const raw = UNITS.flatMap((u) => [u.tw ?? '', u.cn ?? '', ...ALIASES.all(u.id)]).join('')
     const names = raw + normalize(raw)
     // 日文新字體（仏、覇）讀音表不收：比對前一定會換成簡體（佛、霸），查簡體的就好
     const missing = [...new Set(names)].filter((c) => /\p{Script=Han}/u.test(c) && !covered.has(c) && !covered.has(normalize(c)))
@@ -215,6 +215,25 @@ describe('nicknames', () => {
   it('are not taken out of ordinary sentences', () => {
     expect(detect('老師的軸').team).toEqual([])
     expect(detect('老師>OOOOO').pending[0].name).toBe('伊緒')
+  })
+})
+
+describe('CN server names', () => {
+  it('match the official names and version names', () => {
+    expect(team('凯露（夏日）>OOOOO')).toEqual([idOf('凱留（夏日）')])
+    // 國服的版本名跟台服不一樣：探索者（探險家）、星幽（星素）
+    expect(team('探索者真步>OOOOO')).toEqual([MAHO_EXPLORER])
+    expect(team('星幽优衣>OOOOO')).toEqual([idOf('優衣（星素）')])
+    expect(pending('佩可莉姆>OOOOO')[0].candidates).toContain(PECO)
+  })
+})
+
+describe('choiceName', () => {
+  it('shows the name in the chosen language, or the written one for different characters', () => {
+    const [kyaru] = pending('凱留>OOOOO')
+    expect(choiceName(kyaru, 'jp')).toBe('キャル')
+    expect(choiceName(kyaru, 'cn')).toBe('凯露')
+    expect(choiceName({ name: '妹妹', candidates: [idOf('璃乃'), idOf('茜里')] }, 'jp')).toBe('妹妹')
   })
 })
 

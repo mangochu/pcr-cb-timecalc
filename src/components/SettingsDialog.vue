@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { FontSize, Theme } from '../composables/useSettings'
+import { NAME_LANGS, type NameLang } from '../lib/units'
 import { closeOnBackdrop } from '../lib/dialog'
 import ChangelogDialog from './ChangelogDialog.vue'
 import PrivacyDialog from './PrivacyDialog.vue'
@@ -12,6 +13,7 @@ const colorTime = defineModel<boolean>('colorTime', { required: true })
 const colorOps = defineModel<boolean>('colorOps', { required: true })
 const star6ByDefault = defineModel<boolean>('star6ByDefault', { required: true })
 const reportNames = defineModel<boolean>('reportNames', { required: true })
+const nameLang = defineModel<NameLang>('nameLang', { required: true })
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'system', label: '跟隨系統' },
@@ -91,6 +93,22 @@ const buildTime = (() => {
           <input v-model="colorOps" type="checkbox" />
           操作上色（跟前一個不同的 O/X、auto on/off）
         </label>
+      </fieldset>
+
+      <fieldset class="settings-section">
+        <legend>角色名稱</legend>
+        <div class="segmented" role="group" aria-label="角色名稱">
+          <button
+            v-for="l in NAME_LANGS"
+            :key="l.value"
+            type="button"
+            :aria-pressed="nameLang === l.value"
+            @click="nameLang = l.value"
+          >
+            {{ l.label }}
+          </button>
+        </div>
+        <p class="settings-hint">隊伍、選角視窗和分享圖片用哪個版本的官方角色名；還沒有官方譯名的角色會用最接近的寫法。</p>
       </fieldset>
 
       <fieldset class="settings-section">

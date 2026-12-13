@@ -2,7 +2,7 @@
 // 頭像、屬性圖示都在同一個網域，畫上去不會讓 canvas 變成不能匯出
 
 import { highlightTimeline } from './highlight'
-import { displayName, elementIconUrl, getUnit, iconUrl, sortByPosition, type TeamMember } from './units'
+import { displayName, elementIconUrl, getUnit, iconUrl, sortByPosition, type NameLang, type TeamMember } from './units'
 
 export type ImageTheme = 'light' | 'dark'
 
@@ -13,6 +13,8 @@ export interface ShareImageOptions {
   team: TeamMember[]
   /** 預設顯示 6 星頭像（個別角色沒設定時） */
   star6ByDefault: boolean
+  /** 角色名用哪一國的 */
+  nameLang: NameLang
   text: string
   theme: ImageTheme
   colorTime: boolean
@@ -222,7 +224,7 @@ export async function renderShareImage(opts: ShareImageOptions): Promise<HTMLCan
         ctx.fillStyle = palette.muted
         ctx.font = font(36, true)
         ctx.textAlign = 'center'
-        ctx.fillText(m.unit ? displayName(m.unit).slice(0, 1) : '?', x + ICON / 2, y + ICON / 2)
+        ctx.fillText(m.unit ? displayName(m.unit, opts.nameLang).slice(0, 1) : '?', x + ICON / 2, y + ICON / 2)
         ctx.textAlign = 'left'
       }
       ctx.restore()
@@ -245,7 +247,7 @@ export async function renderShareImage(opts: ShareImageOptions): Promise<HTMLCan
 
       ctx.fillStyle = palette.text
       ctx.textAlign = 'center'
-      const name = m.unit ? displayName(m.unit) : '未知角色'
+      const name = m.unit ? displayName(m.unit, opts.nameLang) : '未知角色'
       ctx.fillText(fitName(ctx, name, ICON + ICON_GAP - 4), x + ICON / 2, y + ICON + 14)
       ctx.textAlign = 'left'
       x += ICON + ICON_GAP

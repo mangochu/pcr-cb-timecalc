@@ -10,7 +10,18 @@
 
 import readingsFile from '../data/readings.json'
 import { classifyLines, TIME_LINE_RE } from './timeline'
-import { ALIASES, baseName, normalize, TEAM_SIZE, UNITS, type TeamMember, type Unit } from './units'
+import {
+  ALIASES,
+  baseName,
+  displayName,
+  getUnit,
+  normalize,
+  TEAM_SIZE,
+  UNITS,
+  type NameLang,
+  type TeamMember,
+  type Unit,
+} from './units'
 
 /** 只寫名字、對到好幾個版本，要使用者選的角色 */
 export interface PendingChoice {
@@ -47,7 +58,7 @@ export { baseName }
 /** 只寫名字時會用的寫法：去掉版本，以及有分隔符號時的前半 */
 function shortNames(u: Unit): string[] {
   const out: string[] = []
-  for (const name of [u.jp, u.tw ?? '']) {
+  for (const name of [u.jp, u.tw ?? '', u.cn ?? '']) {
     if (!name) continue
     const base = baseName(name)
     out.push(base)
@@ -65,6 +76,16 @@ export function answersPending(unit: Unit, choice: PendingChoice, aliases: Alias
   if (choice.candidates.includes(unit.id)) return true
   const name = normalize(choice.name)
   return [...shortNames(unit), ...aliases(unit.id)].some((n) => normalize(n) === name)
+}
+
+/**
+ * 待選角色顯示的名字：候選都是同一隻角色的版本就用設定語言的名字（凱留 → キャル），
+ * 暱稱對到不同角色（「妹妹」是璃乃也是茜里）就顯示時間軸的寫法
+ */
+export function choiceName(choice: PendingChoice, lang: NameLang): string {
+  const units = choice.candidates.map(getUnit).filter((u): u is Unit => u !== undefined)
+  const bases = new Set(units.map((u) => baseName(displayName(u, lang))))
+  return bases.size === 1 ? [...bases][0] : choice.name
 }
 
 interface Dictionary {
@@ -86,7 +107,7 @@ function buildDictionary(units: Unit[], aliases: AliasesOf): Dictionary {
     if (isOfficial) official.add(key)
   }
   for (const u of units) {
-    for (const n of [u.jp, u.tw ?? '', ...shortNames(u)]) add(n, u.id, true)
+    for (const n of [u.jp, u.tw ?? '', u.cn ?? '', ...shortNames(u)]) add(n, u.id, true)
     for (const n of aliases(u.id)) add(n, u.id, false)
   }
   return {

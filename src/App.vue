@@ -81,7 +81,7 @@ watch(
     }
   },
 )
-const { theme, fontSize, colorTime, colorOps, star6ByDefault, reportNames } = useSettings()
+const { theme, fontSize, colorTime, colorOps, star6ByDefault, reportNames, nameLang } = useSettings()
 const settingsDialog = ref<InstanceType<typeof SettingsDialog>>()
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
 const mobileView = useStorage<MobileView>('mobileView', 'output')
@@ -558,6 +558,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     v-model:color-ops="colorOps"
     v-model:star6-by-default="star6ByDefault"
     v-model:report-names="reportNames"
+    v-model:name-lang="nameLang"
   />
   <ExportDialog ref="exportDialog" :entries="historyEntries" @toast="showToast" />
   <ShareImageDialog
@@ -568,6 +569,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     :team="team"
     :pending-count="teamPending.length"
     :star6-by-default="star6ByDefault"
+    :name-lang="nameLang"
     :color-time="colorTime"
     :color-ops="colorOps"
     @toast="showToast"
