@@ -793,44 +793,124 @@ kbd {
   }
 }
 
+/* 辨識結果：左邊截圖、右邊文字，一樣高、上緣對齊，方便左右對照 */
 .ocr-result {
+  --ocr-pane-height: min(520px, 62vh);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
+  gap: 12px 16px;
 }
 
+.ocr-pane {
+  display: grid;
+  grid-template-rows: auto var(--ocr-pane-height);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ocr-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.ocr-pane-head h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.ocr-pane-hint {
+  font-size: 0.8rem;
+}
+
+.ocr-pane-note {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.ocr-pane .checkbox.ocr-pane-note {
+  padding: 0;
+}
+
+.ocr-pane-body {
+  height: 100%;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* 每張預覽都保持完整高度，太長就捲動；不然長截圖會被裁掉、框對不上 */
 .thumbs {
   display: grid;
   gap: 8px;
   align-content: start;
-  /* 每張預覽都保持完整高度，太長就捲動；不然長截圖會被裁掉、框對不上 */
   grid-auto-rows: max-content;
-  max-height: 420px;
   overflow: auto;
+  padding: 6px;
+  background: var(--bg);
 }
 
-.ocr-shots {
-  display: grid;
-  gap: 8px;
-  align-content: start;
-  min-width: 0;
-}
-
-.exclude-bar {
-  display: grid;
-  gap: 6px;
-}
-
-.exclude-bar p {
-  margin: 0;
-  font-size: 0.85rem;
+.ocr-pane textarea.ocr-pane-body {
+  min-height: 0;
+  resize: none;
+  font-size: 0.9rem;
 }
 
 .exclude-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 6px;
+}
+
+button.small {
+  padding: 3px 10px;
+  font-size: 0.85rem;
+}
+
+.ocr-full {
+  grid-column: 1 / -1;
+}
+
+/* 最下面：清除在左，套用在右 */
+.ocr-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ocr-footer-apply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ocr-footer .pending-hint {
+  margin-left: auto;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* 沒有「尚未套用」時，套用按鈕一樣靠右 */
+.ocr-footer-apply {
+  margin-left: auto;
+}
+
+.ocr-footer .pending-hint + .ocr-footer-apply {
+  margin-left: 0;
+}
+
+/* 有結果時拖放區縮成一行，把空間讓給截圖和文字 */
+.dropzone.compact {
+  padding: 10px;
+  font-size: 0.9rem;
 }
 
 .ocr-preview {
@@ -891,40 +971,23 @@ kbd {
   stroke-dasharray: 6 4;
 }
 
-.ocr-text {
-  display: grid;
-  gap: 8px;
-  justify-items: end;
-}
-
-.ocr-text textarea {
-  min-height: 320px;
-}
-
-.ocr-text .actions {
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-/* 一列放不下「尚未套用」和三個按鈕：提示自己一行靠右 */
-.ocr-text .pending-hint {
-  flex-basis: 100%;
-  text-align: right;
-  white-space: nowrap;
-}
-
-/* 手機上按鈕平分寬度 */
 @media (max-width: 760px) {
-  .ocr-text .actions {
-    justify-self: stretch;
+  .ocr-result {
+    --ocr-pane-height: 300px;
   }
 
-  .ocr-text .actions button {
+  .ocr-footer-apply,
+  .ocr-footer .pending-hint + .ocr-footer-apply {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .ocr-footer-apply button {
     flex: 1 1 0;
     min-width: 0;
     white-space: normal;
   }
+
 }
 
 .warning {
