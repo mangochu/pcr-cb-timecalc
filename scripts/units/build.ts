@@ -17,8 +17,8 @@ function playable(rows: UnitRow[]): UnitRow[] {
 }
 
 /**
- * 合併日服和台服的角色列，產生角色清單（頭像之後另外補）：
- * - 以日服的角色為準，台服有同 ID 的就帶入台服譯名
+ * 合併日服、台服、國服的角色列，產生角色清單（頭像之後另外補）：
+ * - 以日服的角色為準，台服、國服有同 ID 的就帶入譯名
  * - 同名的只留 ID 最小的（170101 是 105701 ジータ的另一個版本，資料一模一樣）
  */
 export interface UnitAttributes {
@@ -31,8 +31,10 @@ export function buildUnits(
   jpRows: UnitRow[],
   twRows: UnitRow[],
   attrs: Partial<UnitAttributes> = {},
+  cnRows: UnitRow[] = [],
 ): Omit<Unit, 'icons'>[] {
   const twNames = new Map(playable(twRows).map((r) => [r.unit_id, String(r.unit_name)]))
+  const cnNames = new Map(playable(cnRows).map((r) => [r.unit_id, String(r.unit_name)]))
   const seen = new Set<string>()
   const units: Omit<Unit, 'icons'>[] = []
   for (const r of playable(jpRows).sort((a, b) => a.unit_id - b.unit_id)) {
@@ -40,6 +42,7 @@ export function buildUnits(
     if (seen.has(jp)) continue
     seen.add(jp)
     const tw = twNames.get(r.unit_id)
+    const cn = cnNames.get(r.unit_id)
     const element = attrs.element?.get(r.unit_id)
     const attackType = attrs.attackType?.get(r.unit_id)
     const role = attrs.role?.get(r.unit_id)
@@ -48,6 +51,7 @@ export function buildUnits(
       jp,
       kana: String(r.kana),
       ...(tw ? { tw } : {}),
+      ...(cn ? { cn } : {}),
       range: Number(r.search_area_width),
       ...(element ? { element } : {}),
       ...(attackType ? { attackType } : {}),

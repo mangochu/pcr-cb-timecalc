@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { star6ByDefault } from '../composables/useSettings'
+import { nameLang, star6ByDefault } from '../composables/useSettings'
 import { displayName, ELEMENTS, getUnit, iconUrl } from '../lib/units'
 import ElementIcon from './ElementIcon.vue'
 
@@ -13,7 +13,7 @@ const props = defineProps({
 const unit = computed(() => getUnit(props.id))
 const src = computed(() => (unit.value ? iconUrl(unit.value, props.star6 ?? star6ByDefault.value) : null))
 // 不認得的角色（分享來的隊伍比這裡的資料新）或還沒有頭像：顯示名字的第一個字
-const label = computed(() => (unit.value ? displayName(unit.value) : '?'))
+const label = computed(() => (unit.value ? displayName(unit.value, nameLang.value) : '?'))
 // 右下角標屬性：只寫名字的角色要靠屬性分辨版本
 const element = computed(() => (unit.value?.element ? ELEMENTS[unit.value.element] : undefined))
 </script>

@@ -7,6 +7,7 @@ import {
   iconUrl,
   mainElement,
   normalize,
+  otherNames,
   positionOf,
   searchUnits,
   sortByPosition,
@@ -33,6 +34,7 @@ describe('searchUnits', () => {
     expect(searchUnits('ぺこ').map((u) => u.id)).toContain(PECO)
     expect(searchUnits('佩可').map((u) => u.id)).toContain(PECO)
     expect(searchUnits('凱留').map((u) => u.id)).toContain(KYARU)
+    expect(searchUnits('凯露').map((u) => u.id)).toContain(KYARU)
   })
 
   it('ranks exact matches before variants', () => {
@@ -49,9 +51,43 @@ describe('searchUnits', () => {
 })
 
 describe('displayName', () => {
+  const byJp = (jp: string) => UNITS.find((u) => u.jp === jp)!
+  const unknown = { id: 1, jp: 'テスト', kana: 'てすと', range: 1, icons: [] }
+
   it('prefers the Taiwanese name and falls back to Japanese', () => {
     expect(displayName(getUnit(HIYORI)!)).toBe('日和')
-    expect(displayName({ id: 1, jp: 'テスト', kana: 'てすと', range: 1, icons: [] })).toBe('テスト')
+    expect(displayName(unknown)).toBe('テスト')
+  })
+
+  it('shows the official name of the chosen language', () => {
+    expect(displayName(getUnit(KYARU)!, 'tw')).toBe('凱留')
+    expect(displayName(getUnit(KYARU)!, 'cn')).toBe('凯露')
+    expect(displayName(getUnit(KYARU)!, 'jp')).toBe('キャル')
+    expect(displayName(byJp('キャル（サマー）'), 'cn')).toBe('凯露（夏日）')
+    expect(displayName(unknown, 'cn')).toBe('テスト')
+  })
+
+  it('composes a name from other versions when there is no official one yet', () => {
+    // 國服有ペコリーヌ（佩可莉姆），還沒有アストライア版本：版本名用台服的轉簡體
+    expect(displayName(byJp('ペコリーヌ（アストライア）'), 'cn')).toBe('佩可莉姆（阿斯特赖亚）')
+    // 國服有ヒヨリ和サラサリア版本名（沙漠）
+    expect(displayName(byJp('ヒヨリ（サラサリア）'), 'cn')).toBe('日和莉（沙漠）')
+    // 台服、國服都還沒有クルル（クリスマス），用クルル的譯名＋版本名
+    expect(displayName(byJp('クルル（クリスマス）'), 'tw')).toBe('庫露露（聖誕節）')
+    expect(displayName(byJp('クルル（クリスマス）'), 'cn')).toBe('库露露（圣诞节）')
+  })
+
+  it('converts the Taiwanese name to simplified when the character is not in the CN server', () => {
+    expect(displayName(byJp('ネビア'), 'cn')).toBe('涅比亚')
+    // 合作角色真穗的日文名也是マホ，不能借用真步的國服名
+    expect(displayName(byJp('マホ（ガルパン）'), 'cn')).toBe('真穗（少战）')
+  })
+})
+
+describe('otherNames', () => {
+  it('lists the names in the other languages', () => {
+    expect(otherNames(getUnit(KYARU)!, 'tw')).toBe('凯露／キャル')
+    expect(otherNames(getUnit(KYARU)!, 'jp')).toBe('凱留／凯露')
   })
 })
 

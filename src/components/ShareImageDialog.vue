@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { closeOnBackdrop } from '../lib/dialog'
 import { canvasToBlob, renderShareImage, type ImageTheme } from '../lib/shareImage'
 import { FULL_TIME, formatTime } from '../lib/timeline'
-import type { TeamMember } from '../lib/units'
+import type { NameLang, TeamMember } from '../lib/units'
 
 /**
  * 分享圖片：隊伍＋時間軸整理成一張 PNG，可以複製、下載，手機上可以直接分享到聊天 App。
@@ -18,6 +18,7 @@ const props = defineProps<{
   /** 還沒選版本的角色數，不會畫進圖片 */
   pendingCount: number
   star6ByDefault: boolean
+  nameLang: NameLang
   colorTime: boolean
   colorOps: boolean
 }>()
@@ -58,7 +59,7 @@ function open(defaultTitle: string) {
 // 選項變動就重畫；用序號避免慢的舊結果蓋掉新的
 let generation = 0
 watch(
-  () => [isOpen.value, title.value, source.value, theme.value, props.input, props.result, props.team] as const,
+  () => [isOpen.value, title.value, source.value, theme.value, props.input, props.result, props.team, props.nameLang] as const,
   async () => {
     if (!isOpen.value) return
     const current = ++generation
@@ -70,6 +71,7 @@ watch(
         subtitle: useResult ? `補償刀 ${formatTime(props.remaining!)}` : `完整時間軸 ${formatTime(FULL_TIME)}`,
         team: props.team,
         star6ByDefault: props.star6ByDefault,
+        nameLang: props.nameLang,
         text: useResult ? props.result! : props.input,
         theme: theme.value,
         colorTime: props.colorTime,

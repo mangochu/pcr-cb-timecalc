@@ -5,13 +5,13 @@
  * - master.db：https://github.com/Expugn/priconne-database（社群機器人每小時同步遊戲資料）
  * - 頭像：https://redive.estertion.win/icon/unit/
  *
- * 流程：比對 master.db 版本 → 有更新才下載 → 用指紋找出角色表 → 合併日服、台服 → 補下載缺的頭像。
+ * 流程：比對 master.db 版本 → 有更新才下載 → 用指紋找出角色表 → 合併日服、台服、國服 → 補下載缺的頭像。
  * 任何一步看起來不對（找不到表、角色數大減）就丟錯結束，不覆寫現有資料。
  *
- * 用法：pnpm units [--force] [--skip-icons] [--jp-db <路徑>] [--tw-db <路徑>]
+ * 用法：pnpm units [--force] [--skip-icons] [--jp-db <路徑>] [--tw-db <路徑>] [--cn-db <路徑>]
  *   --force       版本沒變也重新產生
  *   --skip-icons  不下載頭像（只更新角色資料）
- *   --jp-db/--tw-db  用本機的 db 檔，不下載
+ *   --jp-db/--tw-db/--cn-db  用本機的 db 檔，不下載
  */
 import { DatabaseSync } from 'node:sqlite'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -57,7 +57,7 @@ const ICON_RARITIES: IconRarity[] = [3, 6]
 const MAX_SHRINK = 0.05
 const HEADERS = { 'User-Agent': 'pcr-cb-timecalc-units' }
 
-type Region = 'jp' | 'tw'
+type Region = 'jp' | 'tw' | 'cn'
 
 const { values: args } = parseArgs({
   options: {
@@ -65,6 +65,7 @@ const { values: args } = parseArgs({
     'skip-icons': { type: 'boolean', default: false },
     'jp-db': { type: 'string' },
     'tw-db': { type: 'string' },
+    'cn-db': { type: 'string' },
   },
 })
 
@@ -83,9 +84,9 @@ async function fetchOk(url: string): Promise<Response> {
   return res
 }
 
-async function remoteVersions(): Promise<UnitsFile['versions']> {
+async function remoteVersions(): Promise<Required<UnitsFile['versions']>> {
   const json = (await (await fetchOk(`${DB_REPO}/version.json`)).json()) as Record<string, { version: unknown }>
-  return { jp: String(json.JP.version), tw: String(json.TW.version) }
+  return { jp: String(json.JP.version), tw: String(json.TW.version), cn: String(json.CN.version) }
 }
 
 /** 下載 master.db，依版本存在 .cache 裡，同版本不重複下載 */
@@ -198,9 +199,10 @@ async function main() {
   const versions = await remoteVersions()
   // 上次有角色還沒有頭像（上游晚一點才放圖），版本沒變也要再跑一次
   const incomplete = previous?.units.some((u) => !u.icons.includes(3)) ?? false
-  const sameVersion = previous?.versions.jp === versions.jp && previous?.versions.tw === versions.tw
+  const sameVersion =
+    previous?.versions.jp === versions.jp && previous?.versions.tw === versions.tw && previous?.versions.cn === versions.cn
   if (sameVersion && !incomplete && !args.force) {
-    console.log(`master.db 沒有更新（日服 ${versions.jp}、台服 ${versions.tw}），不用重新產生`)
+    console.log(`master.db 沒有更新（日服 ${versions.jp}、台服 ${versions.tw}、國服 ${versions.cn}），不用重新產生`)
     setOutput('changed', 'false')
     return
   }
@@ -211,7 +213,8 @@ async function main() {
   const jpDb = args['jp-db'] ?? (await downloadDb('jp', versions.jp))
   const jpRows = loadRows('jp', jpDb, fp.jp)
   const twRows = loadRows('tw', args['tw-db'] ?? (await downloadDb('tw', versions.tw)), fp.tw)
-  const built = buildUnits(jpRows, twRows, loadAttributes(jpDb, fp))
+  const cnRows = loadRows('cn', args['cn-db'] ?? (await downloadDb('cn', versions.cn)), fp.cn)
+  const built = buildUnits(jpRows, twRows, loadAttributes(jpDb, fp), cnRows)
 
   if (previous && built.length < previous.units.length * (1 - MAX_SHRINK)) {
     throw new Error(`角色數從 ${previous.units.length} 變成 ${built.length}，可能比對錯了，不寫入`)
@@ -227,7 +230,9 @@ async function main() {
 
   const aliases = readAliases()
   const noChinese = units.filter((u) => !u.tw && !aliases.names[u.jp]?.length)
-  console.log(`寫入 ${units.length} 隻角色（台服譯名 ${units.filter((u) => u.tw).length} 隻）`)
+  console.log(
+    `寫入 ${units.length} 隻角色（台服譯名 ${units.filter((u) => u.tw).length} 隻、國服譯名 ${units.filter((u) => u.cn).length} 隻）`,
+  )
   if (noChinese.length) {
     console.log(`\n沒有中文名的角色（可以在 src/data/unitAliases.json 的 names 用日文全名補暫譯名）：`)
     for (const u of noChinese) console.log(`  ${u.id} ${u.jp}`)
@@ -242,7 +247,7 @@ async function main() {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
       [
-        `## 角色資料：日服 ${versions.jp}、台服 ${versions.tw}`,
+        `## 角色資料：日服 ${versions.jp}、台服 ${versions.tw}、國服 ${versions.cn}`,
         `共 ${units.length} 隻角色${before === after ? '，沒有變動' : ''}`,
         added.length ? `### 新角色\n${list(added)}` : '',
         noChinese.length ? `### 沒有中文名（可在 src/data/unitAliases.json 補上）\n${list(noChinese)}` : '',

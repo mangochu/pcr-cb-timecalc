@@ -1,4 +1,5 @@
 import { watchEffect } from 'vue'
+import type { NameLang } from '../lib/units'
 import { useStorage } from './useStorage'
 
 export type Theme = 'system' | 'light' | 'dark'
@@ -9,6 +10,17 @@ export type FontSize = 'small' | 'medium' | 'large'
  * 隊伍裡個別切換過星級的角色以個別設定為準（TeamMember.star6）
  */
 export const star6ByDefault = useStorage('star6ByDefault', true)
+
+/** 第一次打開時依瀏覽器語言：簡體中文 → 簡中、日文 → 日文，其他都是繁中 */
+function defaultNameLang(): NameLang {
+  const lang = navigator.language.toLowerCase()
+  if (/^zh-(cn|sg|hans)/.test(lang)) return 'cn'
+  if (lang.startsWith('ja')) return 'jp'
+  return 'tw'
+}
+
+/** 隊伍、選角視窗、分享圖片顯示哪一國的角色名。很多元件都要讀，放在模組層共用 */
+export const nameLang = useStorage<NameLang>('nameLang', defaultNameLang())
 
 /** 存紀錄時匿名回報沒認出的角色名（見 lib/nameReport.ts） */
 export const reportNames = useStorage('reportNames', true)
@@ -32,5 +44,5 @@ export function useSettings() {
     else root.dataset.font = fontSize.value
   })
 
-  return { theme, fontSize, colorTime, colorOps, star6ByDefault, reportNames }
+  return { theme, fontSize, colorTime, colorOps, star6ByDefault, reportNames, nameLang }
 }

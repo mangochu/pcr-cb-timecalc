@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { nameLang } from '../composables/useSettings'
 import { displayName, getUnit, sortByPosition, type TeamMember } from '../lib/units'
 import UnitIcon from './UnitIcon.vue'
 
@@ -8,7 +9,7 @@ const props = defineProps<{ team: TeamMember[] }>()
 
 const sorted = computed(() => sortByPosition(props.team))
 const label = computed(
-  () => `隊伍：${sorted.value.map((m) => (getUnit(m.id) ? displayName(getUnit(m.id)!) : '未知角色')).join('、')}`,
+  () => `隊伍：${sorted.value.map((m) => (getUnit(m.id) ? displayName(getUnit(m.id)!, nameLang.value) : '未知角色')).join('、')}`,
 )
 </script>
 

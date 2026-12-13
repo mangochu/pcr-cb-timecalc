@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { answersPending, createDetector, detectTeam, lineHeads, resolveVersions } from './detectTeam'
+import {
+  answersPending,
+  choiceName,
+  convertNames,
+  createDetector,
+  createNameConverter,
+  detectTeam,
+  lineHeads,
+  resolveVersions,
+} from './detectTeam'
 import aliasesFile from '../data/unitAliases.json'
 import { baseName as baseOf, createAliases, versionOf } from './units'
 import { ALIASES, getUnit, normalize, searchUnits, UNITS } from './units'
@@ -158,9 +167,10 @@ describe('readings.json', () => {
   it('covers every character in the names (run pnpm readings after editing unitAliases.json)', () => {
     const covered = new Set(Object.values(readings).join(''))
     // 比對時名字會先換成簡體，兩種寫法都要查得到讀音
-    const raw = UNITS.flatMap((u) => [u.tw ?? '', ...ALIASES.all(u.id)]).join('')
+    const raw = UNITS.flatMap((u) => [u.tw ?? '', u.cn ?? '', ...ALIASES.all(u.id)]).join('')
     const names = raw + normalize(raw)
-    const missing = [...new Set(names)].filter((c) => /\p{Script=Han}/u.test(c) && !covered.has(c))
+    // 日文新字體（仏、覇）讀音表不收：比對前一定會換成簡體（佛、霸），查簡體的就好
+    const missing = [...new Set(names)].filter((c) => /\p{Script=Han}/u.test(c) && !covered.has(c) && !covered.has(normalize(c)))
     expect(missing).toEqual([])
   })
 })
@@ -169,7 +179,7 @@ describe('nicknames', () => {
   // 用自己的別名表測，unitAliases.json 之後怎麼改都不影響
   const aliases = createAliases(UNITS, {
     names: { 普蕾西亞: ['豬妹'], 克蕾琪塔: ['富婆'], 伊緒: ['老師'], 璃乃: ['妹妹'], 茜里: ['妹妹'] },
-    versions: { 夏日: ['泳裝'], 聖誕節: ['聖誕'] },
+    versions: { 夏日: ['泳裝', '水着'], 聖誕節: ['聖誕'] },
   })
   const detect = createDetector(UNITS, aliases.all)
 
@@ -187,6 +197,24 @@ describe('nicknames', () => {
     expect(detect('豬妹（夏日）>OOOOO').team).toEqual([{ id: idOf('普蕾西亞（夏日）') }])
   })
 
+  it('combine Japanese version names and names, mixed with Taiwanese ones', () => {
+    const kyaruSummer = [{ id: idOf('凱留（夏日）') }]
+    // 日文版本名（サマー）自動配對成夏日，不用寫在 versions
+    expect(detect('サマーキャル>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('水着キャル>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('泳裝キャル>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('サマー凱留>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('キャル（夏日）>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('クリスマスペコリーヌ>OOOOO').team).toEqual([{ id: idOf('貪吃佩可（聖誕節）') }])
+  })
+
+  it('give characters without a Taiwanese name the Taiwanese version names too', () => {
+    const vampySummer = UNITS.find((u) => u.jp === 'ヴァンピィ（サマー）')!.id
+    expect(detect('夏日ヴァンピィ>OOOOO').team).toEqual([{ id: vampySummer }])
+    expect(detect('泳裝ヴァンピィ>OOOOO').team).toEqual([{ id: vampySummer }])
+    expect(detect('ヴァンピィ（夏日）>OOOOO').team).toEqual([{ id: vampySummer }])
+  })
+
   it('show the written nickname when it means different characters', () => {
     const [choice] = detect('妹妹>OOOOO').pending
     expect(choice.name).toBe('妹妹')
@@ -199,10 +227,66 @@ describe('nicknames', () => {
   })
 })
 
+describe('CN server names', () => {
+  it('match the official names and version names', () => {
+    expect(team('凯露（夏日）>OOOOO')).toEqual([idOf('凱留（夏日）')])
+    // 國服的版本名跟台服不一樣：探索者（探險家）、星幽（星素）
+    expect(team('探索者真步>OOOOO')).toEqual([MAHO_EXPLORER])
+    expect(team('星幽优衣>OOOOO')).toEqual([idOf('優衣（星素）')])
+    expect(pending('佩可莉姆>OOOOO')[0].candidates).toContain(PECO)
+  })
+})
+
+describe('convertNames', () => {
+  const convert = createNameConverter(
+    UNITS,
+    createAliases(UNITS, {
+      names: { 凱留: ['黑貓', '黑'], 伊緒: ['老師'], 璃乃: ['妹妹'], 茜里: ['妹妹'], 貪吃佩可: ['peko'] },
+      versions: { 夏日: ['泳'] },
+    }).all,
+  )
+
+  it('writes the full name for a specific version and only the name for a bare one', () => {
+    const text = '1:10 泳黑 → XOOOO\n0:50 黑貓+凱留（夏日）>OOXOO'
+    expect(convert(text, 'cn')).toEqual({ text: '1:10 凯露（夏日） → XOOOO\n0:50 凯露+凯露（夏日）>OOXOO', count: 3 })
+    expect(convert(text, 'jp').text).toBe('1:10 キャル（サマー） → XOOOO\n0:50 キャル+キャル（サマー）>OOXOO')
+  })
+
+  it('converts from any language, keeping what follows the name', () => {
+    expect(convert('0:30 キャル（サマー）ub 佩可莉姆>OOOOO', 'tw').text).toBe('0:30 凱留（夏日）ub 貪吃佩可>OOOOO')
+    // 半形片假名：正規化後長度不同，也要換對範圍
+    expect(convert('0:58 ﾍﾟｺﾘｰﾇ>OOXOO', 'tw').text).toBe('0:58 貪吃佩可>OOXOO')
+  })
+
+  it('leaves ordinary words, nicknames of several characters, Latin nicknames and sound guesses alone', () => {
+    const text = 'CR:15/15/0/15/3 老師的軸 boss auto\n0:45 妹妹>OOXOO peko\n0:20 純粹 其他 開場\n0:10 伊利亞'
+    expect(convert(text, 'tw')).toEqual({ text, count: 0 })
+  })
+
+  it('counts nothing when the names are already official', () => {
+    expect(convert('0:10 凱留（夏日）>OOOOO', 'tw')).toEqual({ text: '0:10 凱留（夏日）>OOOOO', count: 0 })
+  })
+
+  it('uses the real data through convertNames', () => {
+    expect(convertNames('0:10 泳黑>OOOOO', 'jp').text).toBe('0:10 キャル（サマー）>OOOOO')
+    expect(convertNames('', 'jp')).toEqual({ text: '', count: 0 })
+  })
+})
+
+describe('choiceName', () => {
+  it('shows the name in the chosen language, or the written one for different characters', () => {
+    const [kyaru] = pending('凱留>OOOOO')
+    expect(choiceName(kyaru, 'jp')).toBe('キャル')
+    expect(choiceName(kyaru, 'cn')).toBe('凯露')
+    expect(choiceName({ name: '妹妹', candidates: [idOf('璃乃'), idOf('茜里')] }, 'jp')).toBe('妹妹')
+  })
+})
+
 describe('unitAliases.json', () => {
   it('only names existing characters and versions (catches typos)', () => {
     const names = new Set(UNITS.flatMap((u) => [u.tw, u.jp]).filter((n): n is string => !!n).flatMap((n) => [n, baseOf(n)]))
-    const versions = new Set(UNITS.map((u) => (u.tw ? versionOf(u.tw) : undefined)))
+    // 版本用台服版本名，台服還沒有的版本用日文版本名
+    const versions = new Set(UNITS.flatMap((u) => [u.tw, u.jp].map((n) => (n ? versionOf(n) : undefined))))
     expect(Object.keys(aliasesFile.names).filter((n) => !names.has(n))).toEqual([])
     expect(Object.keys(aliasesFile.versions).filter((v) => !versions.has(v))).toEqual([])
   })
@@ -216,6 +300,14 @@ describe('simplified and variant characters', () => {
 
   it('work in the unit search too', () => {
     expect(searchUnits('可可萝').map((u) => u.tw)).toContain('可可蘿')
+  })
+
+  it('include Japanese shinjitai', () => {
+    // 覇 → 霸、黒 → 黑、歩 → 步
+    expect(normalize('覇瞳天星')).toBe(normalize('霸瞳天星'))
+    expect(detectTeam('覇瞳皇帝>OOOOO').team).toEqual([{ id: idOf('霸瞳皇帝') }])
+    expect(detectTeam('黒>OOOOO\n真歩>OOOOO')).toMatchObject({ guesses: [] })
+    expect(detectTeam('真歩（夏日）>OOOOO').team).toEqual([{ id: MAHO_SUMMER }])
   })
 })
 

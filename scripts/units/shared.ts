@@ -35,6 +35,8 @@ export interface AttributeFingerprint {
 export interface FingerprintFile extends AttributeFingerprint {
   jp: Fingerprint
   tw: Fingerprint
+  /** 國服沒有沒加密的舊版 db，是從加密後的 db 用錨點角色找出來的（見 make-fingerprint.ts） */
+  cn: Fingerprint
 }
 
 /** 有哪些星級的頭像。戰隊戰的角色都是 3 星以上，所以只收 3 星和 6 星的圖 */
@@ -48,6 +50,8 @@ export interface Unit {
   kana: string
   /** 台服正式譯名，台服還沒出的角色沒有 */
   tw?: string
+  /** 國服正式譯名（簡體），國服還沒出的角色沒有 */
+  cn?: string
   /** 站位值（search_area_width），越小站越前面 */
   range: number
   /** 屬性：1 火、2 水、3 風、4 光、5 闇；雙人角色的個別成員沒有 */
@@ -62,7 +66,7 @@ export interface Unit {
 
 export interface UnitsFile {
   /** 產生這份資料時的 master.db 版本，版本沒變就不用重新產生 */
-  versions: { jp: string; tw: string }
+  versions: { jp: string; tw: string; cn?: string }
   units: Unit[]
 }
 

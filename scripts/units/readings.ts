@@ -49,6 +49,24 @@ export function commonChars(): Set<string> {
 }
 
 /**
+ * 日文常用漢字：JIS 第一水準 889F–9872。繁簡對照表要收日文新字體（剣 → 剑），
+ * 讀音表不用：新字體會先換成簡體再比讀音
+ */
+export function japaneseChars(): Set<string> {
+  const decoder = new TextDecoder('shift_jis')
+  const out = new Set<string>()
+  for (let h = 0x88; h <= 0x98; h++) {
+    for (let l = 0x40; l <= 0xfc; l++) {
+      const code = (h << 8) | l
+      if (l === 0x7f || code < 0x889f || code > 0x9872) continue
+      const char = decoder.decode(new Uint8Array([h, l]))
+      if (char.length === 1 && HAN.test(char)) out.add(char)
+    }
+  }
+  return out
+}
+
+/**
  * 讀音 → 這個讀音的字（依 Unicode 排序，diff 才穩定）。
  * names 是角色名（台服譯名、暱稱），裡面的字不是常用字也會收進來。
  */
@@ -88,12 +106,16 @@ export function writeMatchData(): boolean {
   const aliases = readAliases()
   const names = [
     ...units.map((u) => u.tw ?? ''),
+    ...units.map((u) => u.cn ?? ''),
     ...Object.values(aliases.names).flat(),
     ...Object.values(aliases.versions).flat(),
   ]
   const chars = commonChars()
   const readings = buildReadings([...names, ...names.map(simplify)], chars)
   const readingsChanged = writeIfChanged(READINGS_PATH, stringifyMap(readings))
-  const foldsChanged = writeIfChanged(FOLDS_PATH, stringifyMap(buildFolds(names, chars)))
+  // 日文名、日文版本名裡的漢字（儀装束、鬼面仏心）也要轉
+  const jpNames = units.map((u) => u.jp)
+  const foldChars = new Set([...chars, ...japaneseChars(), ...jpNames.join('')])
+  const foldsChanged = writeIfChanged(FOLDS_PATH, stringifyMap(buildFolds(names, foldChars)))
   return readingsChanged || foldsChanged
 }

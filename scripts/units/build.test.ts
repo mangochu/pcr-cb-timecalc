@@ -10,6 +10,11 @@ const row = (unit_id: number, unit_name: string, extra: Partial<UnitRow> = {}): 
 })
 
 describe('buildUnits', () => {
+  it('merges CN names by unit id', () => {
+    const units = buildUnits([row(106001, 'キャル')], [row(106001, '凱留')], {}, [row(106001, '凯露'), row(100101, '日和莉')])
+    expect(units).toEqual([{ id: 106001, jp: 'キャル', kana: 'キャル', tw: '凱留', cn: '凯露', range: 200 }])
+  })
+
   it('merges TW names by unit id and keeps JP-only units', () => {
     const units = buildUnits(
       [row(100101, 'ヒヨリ', { kana: 'ひより' }), row(141201, 'ラッキーライラック', { search_area_width: 330 })],

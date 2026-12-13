@@ -15,8 +15,8 @@ import SettingsDialog from './components/SettingsDialog.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
 import TeamBar from './components/TeamBar.vue'
 import TeamPicker from './components/TeamPicker.vue'
-import { encodeTeam, type TeamMember } from './lib/units'
-import { detectTeam, type DetectedTeam, type PendingChoice } from './lib/detectTeam'
+import { encodeTeam, NAME_LANGS, type TeamMember } from './lib/units'
+import { convertNames, detectTeam, type DetectedTeam, type PendingChoice } from './lib/detectTeam'
 import { useSettings } from './composables/useSettings'
 import { buildReport, sendReport } from './lib/nameReport'
 import type { OcrPanelState } from './ocr/protocol'
@@ -81,7 +81,7 @@ watch(
     }
   },
 )
-const { theme, fontSize, colorTime, colorOps, star6ByDefault, reportNames } = useSettings()
+const { theme, fontSize, colorTime, colorOps, star6ByDefault, reportNames, nameLang } = useSettings()
 const settingsDialog = ref<InstanceType<typeof SettingsDialog>>()
 // 手機版第一次打開從換算結果開始，之後記住上次的選擇
 const mobileView = useStorage<MobileView>('mobileView', 'output')
@@ -168,6 +168,32 @@ function adjust(delta: number) {
 function showToast(msg: string) {
   toast.value = msg
   setTimeout(() => (toast.value = ''), 2000)
+}
+
+/** 換名換成設定的語言（「角色名稱」） */
+const nameLangShort = computed(() => NAME_LANGS.find((l) => l.value === nameLang.value)?.short ?? '')
+/**
+ * 換名前後的時間軸：換完按鈕變成「復原」，換回原本的寫法。
+ * 自己記，不靠瀏覽器的復原：手機沒有 Ctrl+Z；時間軸之後又改了就不能復原了
+ */
+const nameConversion = ref<{ before: string; after: string } | null>(null)
+const canUndoNames = computed(() => nameConversion.value?.after === input.value)
+
+function convertTimelineNames() {
+  if (canUndoNames.value) {
+    input.value = nameConversion.value!.before
+    nameConversion.value = null
+    showToast('已復原角色名')
+    return
+  }
+  const { text, count } = convertNames(input.value, nameLang.value)
+  if (!count) {
+    showToast(`沒有要換成${nameLangShort.value}的角色名`)
+    return
+  }
+  nameConversion.value = { before: input.value, after: text }
+  input.value = text
+  showToast(`已把 ${count} 個角色名換成${nameLangShort.value}官方名`)
 }
 
 function saveToHistory(title?: string, how?: { replaceId?: string; asNew?: boolean }): string | undefined {
@@ -474,6 +500,19 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
               <span v-if="loadedEntryChanged" class="current-record-dirty">未儲存</span>
             </button>
             <span class="actions">
+              <button
+                type="button"
+                class="ghost"
+                :disabled="!input"
+                :title="
+                  canUndoNames
+                    ? '換回換名前的寫法'
+                    : `把時間軸裡的角色名（含暱稱）換成${nameLangShort}官方名；語言在設定的「角色名稱」改`
+                "
+                @click="convertTimelineNames"
+              >
+                {{ canUndoNames ? '復原角色名' : `換成${nameLangShort}名` }}
+              </button>
               <button type="button" class="ghost" :disabled="!input" @click="input = ''">清空</button>
               <!-- 手機版只看「編輯時間軸」時，換算結果那邊的存紀錄看不到，這裡也放一個；有沒存的修改時改成主要按鈕 -->
               <button
@@ -558,6 +597,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     v-model:color-ops="colorOps"
     v-model:star6-by-default="star6ByDefault"
     v-model:report-names="reportNames"
+    v-model:name-lang="nameLang"
   />
   <ExportDialog ref="exportDialog" :entries="historyEntries" @toast="showToast" />
   <ShareImageDialog
@@ -568,6 +608,7 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
     :team="team"
     :pending-count="teamPending.length"
     :star6-by-default="star6ByDefault"
+    :name-lang="nameLang"
     :color-time="colorTime"
     :color-ops="colorOps"
     @toast="showToast"
