@@ -95,7 +95,18 @@ function apply(mode: 'replace' | 'append') {
   dialog.value?.close()
 }
 
-defineExpose({ apply, open })
+/** 不要這次的辨識結果：清掉截圖和文字，「尚未套用」的提醒也跟著消失 */
+function clear() {
+  if (busy.value) return
+  shots.value.forEach((s) => URL.revokeObjectURL(s.src))
+  shots.value = []
+  editedText.value = null
+  appliedText.value = null
+  error.value = ''
+  progress.value = { done: 0, total: 0 }
+}
+
+defineExpose({ apply, open, clear })
 const statusText = computed(() => {
   if (!busy.value) return ''
   const n = `（${progress.value.done + 1}/${progress.value.total}）`
@@ -263,6 +274,9 @@ onBeforeUnmount(() => {
           </div>
           <span class="actions">
             <span v-if="pending && !busy" class="pending-hint">尚未套用</span>
+            <button type="button" class="ghost" :disabled="busy" title="不要這次的辨識結果，清掉截圖和文字" @click="clear">
+              清除結果
+            </button>
             <button type="button" class="ghost" :disabled="!text.trim()" @click="apply('append')">附加到完整時間軸</button>
             <button type="button" class="primary" :disabled="!text.trim()" @click="apply('replace')">取代完整時間軸</button>
           </span>

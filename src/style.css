@@ -907,19 +907,17 @@ kbd {
   justify-content: flex-end;
 }
 
+/* 一列放不下「尚未套用」和三個按鈕：提示自己一行靠右 */
 .ocr-text .pending-hint {
+  flex-basis: 100%;
+  text-align: right;
   white-space: nowrap;
 }
 
-/* 手機上一列放不下「尚未套用」和兩個按鈕：提示自己一行靠右，按鈕平分寬度 */
+/* 手機上按鈕平分寬度 */
 @media (max-width: 760px) {
   .ocr-text .actions {
     justify-self: stretch;
-  }
-
-  .ocr-text .pending-hint {
-    flex-basis: 100%;
-    text-align: right;
   }
 
   .ocr-text .actions button {
