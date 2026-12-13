@@ -1441,25 +1441,71 @@ textarea,
   overscroll-behavior: contain;
 }
 
-/* 設定對話框 */
-.settings-section {
+/* 設定對話框：每一類一張卡片 */
+.dialog.settings-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.settings-dialog .dialog-body {
+  gap: 12px;
+}
+
+.settings-group {
   display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   min-width: 0;
 }
 
-.settings-section legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-size: 0.85rem;
+.settings-group h3 {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--muted);
+  letter-spacing: 0.04em;
 }
 
-.settings-section .checkbox {
+.settings-group .checkbox {
   padding: 0;
+}
+
+/* 一個設定一列：左邊名稱，右邊選項 */
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.settings-row.stack {
+  display: grid;
+  justify-content: stretch;
+}
+
+/* 放在右邊的分段按鈕不撐滿，但每顆留足夠的寬度 */
+.settings-row:not(.stack) .segmented button {
+  flex: 0 0 auto;
+  min-width: 3.25em;
+  padding: 6px 14px;
+}
+
+.settings-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+/* 上色預覽：跟換算結果一樣的程式碼區塊 */
+.settings-preview .timeline-view {
+  min-height: 0;
+  max-height: none;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
 }
 
 .settings-hint {

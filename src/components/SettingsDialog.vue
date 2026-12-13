@@ -4,6 +4,7 @@ import type { FontSize, Theme } from '../composables/useSettings'
 import { NAME_LANGS, type NameLang } from '../lib/units'
 import { closeOnBackdrop } from '../lib/dialog'
 import ChangelogDialog from './ChangelogDialog.vue'
+import HighlightedTimeline from './HighlightedTimeline.vue'
 import PrivacyDialog from './PrivacyDialog.vue'
 import { REPORT_URL } from '../config'
 
@@ -26,6 +27,12 @@ const FONT_SIZES: { value: FontSize; label: string }[] = [
   { value: 'large', label: '大' },
 ]
 
+/** 上色設定的預覽：時間、跟前一個不同的 O/X 和 auto 會上色 */
+const COLOR_SAMPLE = `1:30 OOXOO auto off
+1:12 OOOOO
+0:58 OOXOO auto on
+0:41 XOXOO`
+
 const dialog = ref<HTMLDialogElement>()
 defineExpose({ open: () => dialog.value?.showModal() })
 const changelog = ref<InstanceType<typeof ChangelogDialog>>()
@@ -45,88 +52,97 @@ const buildTime = (() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="dialog" aria-labelledby="settings-title" @click="closeOnBackdrop">
+  <dialog ref="dialog" class="dialog settings-dialog" aria-labelledby="settings-title" @click="closeOnBackdrop">
     <div class="dialog-body">
       <div class="panel-head">
         <h2 id="settings-title">設定</h2>
         <button type="button" class="ghost icon" aria-label="關閉設定" title="關閉" @click="dialog?.close()">✕</button>
       </div>
 
-      <fieldset class="settings-section">
-        <legend>外觀</legend>
-        <div class="segmented" role="group" aria-label="外觀">
-          <button
-            v-for="t in THEMES"
-            :key="t.value"
-            type="button"
-            :aria-pressed="theme === t.value"
-            @click="theme = t.value"
-          >
-            {{ t.label }}
-          </button>
+      <section class="settings-group" aria-labelledby="settings-display">
+        <h3 id="settings-display">顯示</h3>
+        <div class="settings-row">
+          <span id="settings-theme" class="settings-label">外觀</span>
+          <div class="segmented" role="group" aria-labelledby="settings-theme">
+            <button
+              v-for="t in THEMES"
+              :key="t.value"
+              type="button"
+              :aria-pressed="theme === t.value"
+              @click="theme = t.value"
+            >
+              {{ t.label }}
+            </button>
+          </div>
         </div>
-      </fieldset>
-
-      <fieldset class="settings-section">
-        <legend>時間軸字體大小</legend>
-        <div class="segmented" role="group" aria-label="時間軸字體大小">
-          <button
-            v-for="f in FONT_SIZES"
-            :key="f.value"
-            type="button"
-            :aria-pressed="fontSize === f.value"
-            @click="fontSize = f.value"
-          >
-            {{ f.label }}
-          </button>
+        <div class="settings-row">
+          <span id="settings-font" class="settings-label">時間軸字體大小</span>
+          <div class="segmented" role="group" aria-labelledby="settings-font">
+            <button
+              v-for="f in FONT_SIZES"
+              :key="f.value"
+              type="button"
+              :aria-pressed="fontSize === f.value"
+              @click="fontSize = f.value"
+            >
+              {{ f.label }}
+            </button>
+          </div>
         </div>
-        <p class="settings-hint">只影響完整時間軸、換算結果和圖片辨識結果的文字。</p>
-      </fieldset>
+        <p class="settings-hint">字體大小只影響完整時間軸、換算結果和圖片辨識結果。</p>
+      </section>
 
-      <fieldset class="settings-section">
-        <legend>換算結果上色</legend>
-        <label class="checkbox">
-          <input v-model="colorTime" type="checkbox" />
-          時間上色
-        </label>
-        <label class="checkbox">
-          <input v-model="colorOps" type="checkbox" />
-          操作上色（跟前一個不同的 O/X、auto on/off）
-        </label>
-      </fieldset>
-
-      <fieldset class="settings-section">
-        <legend>角色名稱</legend>
-        <div class="segmented" role="group" aria-label="角色名稱">
-          <button
-            v-for="l in NAME_LANGS"
-            :key="l.value"
-            type="button"
-            :aria-pressed="nameLang === l.value"
-            @click="nameLang = l.value"
-          >
-            {{ l.label }}
-          </button>
+      <section class="settings-group" aria-labelledby="settings-color">
+        <h3 id="settings-color">換算結果上色</h3>
+        <div class="settings-checks">
+          <label class="checkbox">
+            <input v-model="colorTime" type="checkbox" />
+            時間上色
+          </label>
+          <label class="checkbox">
+            <input v-model="colorOps" type="checkbox" />
+            操作上色
+          </label>
         </div>
-        <p class="settings-hint">隊伍、選角視窗和分享圖片用哪個版本的官方角色名，完整時間軸的「換成…名」也換成這個語言；還沒有官方譯名的角色會用最接近的寫法。</p>
-      </fieldset>
+        <div class="settings-preview" aria-label="上色預覽">
+          <HighlightedTimeline :text="COLOR_SAMPLE" :color-time="colorTime" :color-ops="colorOps" />
+        </div>
+        <p class="settings-hint">操作上色：跟前一個操作不同的 O/X 和 auto on/off 標成紅色。</p>
+      </section>
 
-      <fieldset class="settings-section">
-        <legend>角色頭像</legend>
+      <section class="settings-group" aria-labelledby="settings-units">
+        <h3 id="settings-units">角色</h3>
+        <div class="settings-row stack">
+          <span id="settings-name-lang" class="settings-label">角色名稱</span>
+          <div class="segmented" role="group" aria-labelledby="settings-name-lang">
+            <button
+              v-for="l in NAME_LANGS"
+              :key="l.value"
+              type="button"
+              :aria-pressed="nameLang === l.value"
+              @click="nameLang = l.value"
+            >
+              {{ l.label }}
+            </button>
+          </div>
+          <p class="settings-hint">
+            隊伍、選角視窗和分享圖片用哪個版本的官方角色名，完整時間軸的「換成…名」也換成這個語言；還沒有官方譯名的角色會用最接近的寫法。
+          </p>
+        </div>
         <label class="checkbox">
           <input v-model="star6ByDefault" type="checkbox" />
           預設顯示 6 星頭像（有 6 星的角色才會換）
         </label>
-      </fieldset>
+      </section>
 
-      <fieldset v-if="REPORT_URL" class="settings-section">
-        <legend>協助改善</legend>
+      <section v-if="REPORT_URL" class="settings-group" aria-labelledby="settings-report">
+        <h3 id="settings-report">協助改善</h3>
         <label class="checkbox">
           <input v-model="reportNames" type="checkbox" />
           回報沒認出的角色名
         </label>
         <p class="settings-hint">匿名送出認不出的名字和你選的角色，用來增加暱稱。</p>
-      </fieldset>
+      </section>
 
       <div class="settings-footer">
         <button type="button" class="ghost" @click="changelog?.open()">更新紀錄</button>
