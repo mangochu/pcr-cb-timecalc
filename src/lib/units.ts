@@ -92,7 +92,8 @@ export const versionOf = (name: string) => VERSION_SUFFIX.exec(name)?.[1]
  * unitAliases.json：
  * - names：名字 → 暱稱。寫不含版本的名字（「克蕾琪塔」）就套用到每個版本；寫全名（「克蕾琪塔（聖誕節）」）只套用那個版本。
  *   台服名、日文名都可以；台服還沒有譯名的角色，用日文全名寫暫譯名
- * - versions：版本名稱 → 其他叫法（「夏日」→「泳裝」），「泳裝豬妹」「聖誕富婆」這類寫法會自動對到那個版本
+ * - versions：版本名稱 → 其他叫法（「夏日」→「泳裝」「水着」），「泳裝豬妹」「聖誕富婆」「水着キャル」這類寫法會自動對到那個版本。
+ *   用台服版本名寫；台服還沒有的版本用日文版本名（「ガンナー」）。日文版本名（サマー）不用另外寫，會自動配對
  */
 export interface AliasesFile {
   names: Record<string, string[]>
@@ -106,20 +107,40 @@ export interface Aliases {
   all: (id: number) => string[]
 }
 
+/**
+ * 日文版本名 → 台服版本名（サマー → 夏日），從兩邊都有的角色配出來。
+ * 台服還沒出的角色（ヴァンピィ（サマー））靠這個也能用台服的版本名和其他叫法
+ */
+function versionPairs(units: Unit[]): Map<string, string> {
+  const pairs = new Map<string, string>()
+  for (const u of units) {
+    const jp = versionOf(u.jp)
+    const tw = u.tw ? versionOf(u.tw) : undefined
+    if (jp && tw && !pairs.has(jp)) pairs.set(jp, tw)
+  }
+  return pairs
+}
+
 export function createAliases(units: Unit[], file: AliasesFile): Aliases {
   const named = (name: string | undefined) => (name ? (file.names[name] ?? []) : [])
+  const twVersionOf = versionPairs(units)
   const exact = new Map<number, string[]>()
   const all = new Map<number, string[]>()
   for (const u of units) {
     const own = [...named(u.tw), ...named(u.jp)]
     const bases = [u.tw, u.jp].filter((n): n is string => !!n && versionOf(n) !== undefined).map(baseName)
     const nicknames = [...own, ...bases.flatMap(named)]
-    // 「版本＋名字」：夏日凱留、泳裝豬妹、聖誕富婆
-    const version = u.tw ? versionOf(u.tw) : undefined
-    const prefixes = version ? [version, ...(file.versions[version] ?? [])] : []
-    const names = u.tw ? [baseName(u.tw), ...nicknames] : nicknames
-    // 「暱稱（版本）」：伊利亚（新年），跟台服全名同樣的寫法
-    const combos = [...prefixes.flatMap((p) => names.map((n) => p + n)), ...(version ? nicknames.map((n) => `${n}（${version}）`) : [])]
+    // 「版本＋名字」：夏日凱留、泳裝豬妹、聖誕富婆、サマーキャル、水着キャル、泳キャル
+    // 台服、日文的版本名和名字交叉組合，混著寫（泳キャル、サマー凱留）也認得
+    const jpVersion = versionOf(u.jp)
+    const twVersion = (u.tw ? versionOf(u.tw) : undefined) ?? (jpVersion ? twVersionOf.get(jpVersion) : undefined)
+    const prefixes = [twVersion, jpVersion, ...[twVersion, jpVersion].flatMap((v) => (v ? (file.versions[v] ?? []) : []))]
+    const names = [...new Set([...[u.tw, u.jp].filter((n): n is string => !!n).map(baseName), ...nicknames])]
+    // 「名字（版本）」：伊利亚（新年）、キャル（夏日），跟台服全名同樣的寫法
+    const combos = [
+      ...[...new Set(prefixes)].flatMap((p) => (p ? names.map((n) => p + n) : [])),
+      ...(twVersion ? names.map((n) => `${n}（${twVersion}）`) : []),
+    ]
     exact.set(u.id, own)
     all.set(u.id, [...new Set([...nicknames, ...combos])])
   }

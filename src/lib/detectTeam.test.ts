@@ -160,7 +160,8 @@ describe('readings.json', () => {
     // 比對時名字會先換成簡體，兩種寫法都要查得到讀音
     const raw = UNITS.flatMap((u) => [u.tw ?? '', ...ALIASES.all(u.id)]).join('')
     const names = raw + normalize(raw)
-    const missing = [...new Set(names)].filter((c) => /\p{Script=Han}/u.test(c) && !covered.has(c))
+    // 日文新字體（仏、覇）讀音表不收：比對前一定會換成簡體（佛、霸），查簡體的就好
+    const missing = [...new Set(names)].filter((c) => /\p{Script=Han}/u.test(c) && !covered.has(c) && !covered.has(normalize(c)))
     expect(missing).toEqual([])
   })
 })
@@ -169,7 +170,7 @@ describe('nicknames', () => {
   // 用自己的別名表測，unitAliases.json 之後怎麼改都不影響
   const aliases = createAliases(UNITS, {
     names: { 普蕾西亞: ['豬妹'], 克蕾琪塔: ['富婆'], 伊緒: ['老師'], 璃乃: ['妹妹'], 茜里: ['妹妹'] },
-    versions: { 夏日: ['泳裝'], 聖誕節: ['聖誕'] },
+    versions: { 夏日: ['泳裝', '水着'], 聖誕節: ['聖誕'] },
   })
   const detect = createDetector(UNITS, aliases.all)
 
@@ -187,6 +188,24 @@ describe('nicknames', () => {
     expect(detect('豬妹（夏日）>OOOOO').team).toEqual([{ id: idOf('普蕾西亞（夏日）') }])
   })
 
+  it('combine Japanese version names and names, mixed with Taiwanese ones', () => {
+    const kyaruSummer = [{ id: idOf('凱留（夏日）') }]
+    // 日文版本名（サマー）自動配對成夏日，不用寫在 versions
+    expect(detect('サマーキャル>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('水着キャル>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('泳裝キャル>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('サマー凱留>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('キャル（夏日）>OOOOO').team).toEqual(kyaruSummer)
+    expect(detect('クリスマスペコリーヌ>OOOOO').team).toEqual([{ id: idOf('貪吃佩可（聖誕節）') }])
+  })
+
+  it('give characters without a Taiwanese name the Taiwanese version names too', () => {
+    const vampySummer = UNITS.find((u) => u.jp === 'ヴァンピィ（サマー）')!.id
+    expect(detect('夏日ヴァンピィ>OOOOO').team).toEqual([{ id: vampySummer }])
+    expect(detect('泳裝ヴァンピィ>OOOOO').team).toEqual([{ id: vampySummer }])
+    expect(detect('ヴァンピィ（夏日）>OOOOO').team).toEqual([{ id: vampySummer }])
+  })
+
   it('show the written nickname when it means different characters', () => {
     const [choice] = detect('妹妹>OOOOO').pending
     expect(choice.name).toBe('妹妹')
@@ -202,7 +221,8 @@ describe('nicknames', () => {
 describe('unitAliases.json', () => {
   it('only names existing characters and versions (catches typos)', () => {
     const names = new Set(UNITS.flatMap((u) => [u.tw, u.jp]).filter((n): n is string => !!n).flatMap((n) => [n, baseOf(n)]))
-    const versions = new Set(UNITS.map((u) => (u.tw ? versionOf(u.tw) : undefined)))
+    // 版本用台服版本名，台服還沒有的版本用日文版本名
+    const versions = new Set(UNITS.flatMap((u) => [u.tw, u.jp].map((n) => (n ? versionOf(n) : undefined))))
     expect(Object.keys(aliasesFile.names).filter((n) => !names.has(n))).toEqual([])
     expect(Object.keys(aliasesFile.versions).filter((v) => !versions.has(v))).toEqual([])
   })
@@ -216,6 +236,14 @@ describe('simplified and variant characters', () => {
 
   it('work in the unit search too', () => {
     expect(searchUnits('可可萝').map((u) => u.tw)).toContain('可可蘿')
+  })
+
+  it('include Japanese shinjitai', () => {
+    // 覇 → 霸、黒 → 黑、歩 → 步
+    expect(normalize('覇瞳天星')).toBe(normalize('霸瞳天星'))
+    expect(detectTeam('覇瞳皇帝>OOOOO').team).toEqual([{ id: idOf('霸瞳皇帝') }])
+    expect(detectTeam('黒>OOOOO\n真歩>OOOOO')).toMatchObject({ guesses: [] })
+    expect(detectTeam('真歩（夏日）>OOOOO').team).toEqual([{ id: MAHO_SUMMER }])
   })
 })
 
