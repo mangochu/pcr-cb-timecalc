@@ -7,7 +7,10 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-14',
-    items: ['設定重新排版：分成顯示、換算結果上色、角色、協助改善幾區；上色設定旁邊直接預覽效果'],
+    items: [
+      '設定重新排版：分成顯示、換算結果上色、角色、協助改善幾區；上色設定旁邊直接預覽效果',
+      '認得日服時間軸常見的簡稱：ルイズ、水クレ、ニャル',
+    ],
   },
   {
     date: '2026-12-13',
