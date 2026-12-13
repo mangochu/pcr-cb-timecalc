@@ -6,6 +6,10 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-14',
+    items: ['設定重新排版：分成顯示、換算結果上色、角色、協助改善幾區；上色設定旁邊直接預覽效果'],
+  },
+  {
     date: '2026-12-13',
     items: [
       '日文時間軸的角色辨識更準：認得「サマーキャル」「水着キャル」「正月ペコリーヌ」「プリンセスペコリーヌ」這類版本寫法，也可以跟中文混著寫（「泳キャル」）',
