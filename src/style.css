@@ -1567,6 +1567,11 @@ textarea,
   border-top: 1px solid var(--border);
 }
 
+/* GitHub 是外部連結，跟站內的兩個按鈕分開，單獨靠右 */
+.settings-footer .link-button {
+  margin-left: auto;
+}
+
 .settings-version {
   margin: 0;
   color: var(--muted);
