@@ -167,6 +167,31 @@ describe('bare ON/OFF auto column', () => {
   })
 })
 
+describe('日服表格（開幕、オート欄）', () => {
+  const text = `ロクス4.25億前後
+開幕 OOOOX ON
+1:22 イリヤ OOOXX
+1:14 イリヤ OOOXX OFF
+1:02 ネネカ XOOOO OFF
+グリムスパーク後目押し
+0:53 キャル ※キャル周辺がキラキラと ON
+0:52 イリヤ OOOOO
+0:22 イリヤ OXOXO OFF`
+
+  it('開幕那行算時間軸的開頭，下一個操作跟它比對', () => {
+    const lines = show(highlightTimeline(text))
+    expect(lines[1]).toBe('開幕 OOOOX *ON*')
+    expect(lines[2]).toBe('[1:22] イリヤ OOO*X*X')
+  })
+
+  it('有 auto 欄時，沒寫 O/X 的列行尾的 ON/OFF 也算 auto', () => {
+    const lines = show(highlightTimeline(text))
+    expect(lines[3]).toBe('[1:14] イリヤ OOOXX *OFF*')
+    expect(lines[6]).toBe('[0:53] キャル ※キャル周辺がキラキラと *ON*')
+    expect(lines[8]).toBe('[0:22] イリヤ O*X*O*X*O *OFF*')
+  })
+})
+
 describe('marked times', () => {
   it('colors the time after a ★ marker', () => {
     const text = `　 110 泳菜 → oxoox
