@@ -16,6 +16,8 @@ const AUTO_SOURCE = '[Aa][Uu][Tt][Oo][\\s.]*([Oo][Nn]|[Oo][Ff][Ff])(?![A-Za-z])'
 // 只有緊跟在 O/X 後面（中間只有空白、右括號）才算，避免把「駕碧 on」這類說明當成 auto
 const BARE_AUTO_SOURCE = '(?<=[\\s\\]】)）」])([Oo][Nn]|[Oo][Ff][Ff])(?=\\s*$)'
 const OPERATION_RE = new RegExp(`(${OX_SOURCE})|${AUTO_SOURCE}|${BARE_AUTO_SOURCE}`, 'g')
+// 用大寫 ON/OFF 當 auto 欄的時間軸（日服表格的「オート」欄）：O/X 後面接大寫 ON/OFF
+const UPPER_COLUMN_RE = new RegExp(`${OX_SOURCE}[\\s\\]】)）」]*(?:ON|OFF)\\s*$`)
 
 /**
  * 把時間軸切成上色用的 token：行首時間、操作（O/X）、auto on/off、其他文字。
@@ -27,6 +29,8 @@ export function highlightTimeline(text: string): Token[][] {
   let prevAuto: string | null = null
   const lines = text.split(/\r?\n/)
   const kinds = classifyLines(lines)
+  // 有 auto 欄的時間軸，沒寫 O/X 的列（格子被說明蓋住）行尾的大寫 ON/OFF 也算 auto
+  const hasAutoColumn = lines.some((line, i) => kinds[i] !== 'other' && UPPER_COLUMN_RE.test(line))
 
   return lines.map((line, i) => {
     const tokens: Token[] = []
@@ -48,7 +52,9 @@ export function highlightTimeline(text: string): Token[][] {
     let oxEnd = -1
     for (const om of rest.matchAll(OPERATION_RE)) {
       const [match, ox, auto, bare] = om
-      if (bare && (oxEnd < 0 || !/^[\s\]】)）」]*$/.test(rest.slice(oxEnd, om.index)))) continue
+      const afterOx = oxEnd >= 0 && /^[\s\]】)）」]*$/.test(rest.slice(oxEnd, om.index))
+      const columnOnly = oxEnd < 0 && hasAutoColumn && (bare === 'ON' || bare === 'OFF')
+      if (bare && !afterOx && !columnOnly) continue
       if (om.index > last) tokens.push({ type: 'text', text: rest.slice(last, om.index) })
       if (ox) {
         const before = prev

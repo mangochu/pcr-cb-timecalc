@@ -466,6 +466,9 @@ function onOcrText(text: string, mode: 'replace' | 'append') {
         </span>
         <span class="actions">
           <button type="button" class="ghost" @click="ocrPanel?.open()">查看辨識結果</button>
+          <button v-if="ocrState === 'pending'" type="button" class="ghost" title="不要這次的辨識結果" @click="ocrPanel?.clear()">
+            清除
+          </button>
           <button v-if="ocrState === 'pending'" type="button" class="primary" @click="ocrPanel?.apply('replace')">
             取代完整時間軸
           </button>

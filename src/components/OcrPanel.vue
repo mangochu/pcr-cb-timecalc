@@ -95,7 +95,18 @@ function apply(mode: 'replace' | 'append') {
   dialog.value?.close()
 }
 
-defineExpose({ apply, open })
+/** 不要這次的辨識結果：清掉截圖和文字，「尚未套用」的提醒也跟著消失 */
+function clear() {
+  if (busy.value) return
+  shots.value.forEach((s) => URL.revokeObjectURL(s.src))
+  shots.value = []
+  editedText.value = null
+  appliedText.value = null
+  error.value = ''
+  progress.value = { done: 0, total: 0 }
+}
+
+defineExpose({ apply, open, clear })
 const statusText = computed(() => {
   if (!busy.value) return ''
   const n = `（${progress.value.done + 1}/${progress.value.total}）`
@@ -200,7 +211,7 @@ onBeforeUnmount(() => {
 
       <div
         class="dropzone"
-        :class="{ dragging }"
+        :class="{ dragging, compact: shots.length }"
         role="button"
         tabindex="0"
         @click="fileInput?.click()"
@@ -211,30 +222,30 @@ onBeforeUnmount(() => {
       >
         <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onFiles" />
         <p><strong>拖曳圖片到這裡</strong>、點擊選擇檔案，或直接 <kbd>Ctrl</kbd>+<kbd>V</kbd> 貼上截圖</p>
-        <p class="muted">辨識完全在你的瀏覽器裡進行，圖片不會上傳。支援繁中、簡中、日文、英文；可一次放多張，會依序接起來。</p>
+        <p v-if="!shots.length" class="muted">辨識完全在你的瀏覽器裡進行，圖片不會上傳。支援繁中、簡中、日文、英文；可一次放多張，會依序接起來。</p>
       </div>
 
       <p v-if="statusText" class="status"><span class="spinner" aria-hidden="true" />{{ statusText }}</p>
       <p v-if="error" class="status error">{{ error }}</p>
 
       <div v-if="shots.length" class="ocr-result">
-        <div class="ocr-shots">
-          <div v-if="hasItems" class="exclude-bar">
-            <p class="muted">
-              點文字框可以剔除／恢復（紅色是已剔除）。不要的框太多時，按「框選範圍」後在圖上拖曳，一次框掉一整塊；點紅色範圍的空白處可以取消。
-            </p>
-            <span class="exclude-actions">
-              <button type="button" :class="drawMode ? 'primary' : 'ghost'" :aria-pressed="drawMode" @click="drawMode = !drawMode">
+        <section class="ocr-pane" aria-labelledby="ocr-shots-title">
+          <div class="ocr-pane-head">
+            <h3 id="ocr-shots-title">截圖</h3>
+            <span v-if="hasItems" class="exclude-actions">
+              <button
+                type="button"
+                class="small"
+                :class="drawMode ? 'primary' : 'ghost'"
+                :aria-pressed="drawMode"
+                @click="drawMode = !drawMode"
+              >
                 {{ drawMode ? '框選中（點此結束）' : '框選範圍' }}
               </button>
-              <button type="button" class="ghost" :disabled="!hasExclusions" @click="clearExclusions">全部恢復</button>
-              <label class="checkbox">
-                <input v-model="rememberRegions" type="checkbox" />
-                之後的截圖沿用剔除範圍
-              </label>
+              <button type="button" class="ghost small" :disabled="!hasExclusions" @click="clearExclusions">全部恢復</button>
             </span>
           </div>
-          <div class="thumbs">
+          <div class="thumbs ocr-pane-body">
             <OcrPreview
               v-for="(shot, i) in shots"
               :key="shot.src"
@@ -250,19 +261,44 @@ onBeforeUnmount(() => {
               @remove-region="regions.splice($event, 1)"
             />
           </div>
-        </div>
-        <div class="ocr-text">
-          <textarea v-model="text" spellcheck="false" placeholder="辨識結果會出現在這裡，可以先手動修正再套用到完整時間軸" />
-          <div v-if="suspicious.length" class="warning" role="note">
-            <p>以下幾行的 O/X 不是 5 個，可能有字沒認到，請對照截圖修正：</p>
-            <ul>
-              <li v-for="s in suspicious" :key="s.line">
-                <span class="warning-line">第 {{ s.line }} 行</span><code>{{ s.text }}</code>
-              </li>
-            </ul>
+          <p v-if="hasItems" class="ocr-pane-note muted">
+            點文字框剔除／恢復（紅色是已剔除）；按「框選範圍」後在圖上拖曳，一次框掉一整塊，點紅色範圍的空白處取消。
+          </p>
+          <label v-if="hasItems" class="checkbox ocr-pane-note">
+            <input v-model="rememberRegions" type="checkbox" />
+            之後的截圖沿用剔除範圍
+          </label>
+        </section>
+
+        <section class="ocr-pane" aria-labelledby="ocr-text-title">
+          <div class="ocr-pane-head">
+            <h3 id="ocr-text-title">辨識結果</h3>
+            <span class="muted ocr-pane-hint">可以直接修改</span>
           </div>
-          <span class="actions">
-            <span v-if="pending && !busy" class="pending-hint">尚未套用</span>
+          <textarea
+            v-model="text"
+            class="ocr-pane-body"
+            spellcheck="false"
+            aria-labelledby="ocr-text-title"
+            placeholder="辨識結果會出現在這裡，可以先手動修正再套用到完整時間軸"
+          />
+        </section>
+
+        <div v-if="suspicious.length" class="warning ocr-full" role="note">
+          <p>以下幾行的 O/X 不是 5 個，可能有字沒認到，請對照截圖修正：</p>
+          <ul>
+            <li v-for="s in suspicious" :key="s.line">
+              <span class="warning-line">第 {{ s.line }} 行</span><code>{{ s.text }}</code>
+            </li>
+          </ul>
+        </div>
+
+        <div class="ocr-footer ocr-full">
+          <button type="button" class="ghost" :disabled="busy" title="不要這次的辨識結果，清掉截圖和文字" @click="clear">
+            清除結果
+          </button>
+          <span v-if="pending && !busy" class="pending-hint">尚未套用</span>
+          <span class="ocr-footer-apply">
             <button type="button" class="ghost" :disabled="!text.trim()" @click="apply('append')">附加到完整時間軸</button>
             <button type="button" class="primary" :disabled="!text.trim()" @click="apply('replace')">取代完整時間軸</button>
           </span>

@@ -2,6 +2,7 @@
 import { PaddleOcrService, V6_MEDIUM_MODEL, V6_SMALL_MODEL, V6_TINY_MODEL, type ModelUrls } from 'ppu-paddle-ocr/web'
 import type { ModelTier, OcrRequest, OcrResponse } from './protocol'
 import { isUsable } from '../lib/ocrRegions'
+import { readGrid, type Pixels } from '../lib/ocrGrid'
 
 // PP-OCRv6：單一模型同時涵蓋繁中、簡中、日文、英文
 const MODELS: Record<ModelTier, ModelUrls> = {
@@ -50,17 +51,35 @@ async function getService(tier: ModelTier, id: number): Promise<PaddleOcrService
   return next
 }
 
+/** 解碼失敗（格式不支援等）就不認表格，照一般文字辨識 */
+async function decodePixels(image: ArrayBuffer): Promise<Pixels | null> {
+  try {
+    const bitmap = await createImageBitmap(new Blob([image]))
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    return ctx.getImageData(0, 0, canvas.width, canvas.height)
+  } catch {
+    return null
+  }
+}
+
 async function handle({ id, tier, image }: OcrRequest) {
   try {
     const ocr = await getService(tier, id)
     post({ type: 'recognizing', id })
+    // 表格式時間軸要直接看像素認格子，辨識模型可能會用掉 image，先解碼一份
+    const pixels = await decodePixels(image)
     // 每個框各自辨識（預設是同一列的框拼起來一起認，整列共用一個信心分數）：
     // 截到旁邊的遊戲畫面時，雜訊會把同一列時間軸的分數拉低，整行被當成低信心丟掉
     const result = await ocr.recognize(image, { strategy: 'per-box' })
     // 每段文字連同位置一起傳回去，畫面上才能畫框、讓使用者剔除不要的範圍
-    const items = result.lines
+    let items = result.lines
       .flatMap((line) => line.map((r) => ({ text: r.text.trim(), box: r.box, confidence: r.confidence })))
       .filter(isUsable)
+    if (pixels) items = readGrid(items, pixels)
     post({ type: 'result', id, text: result.text, items, confidence: result.confidence })
   } catch (err) {
     post({ type: 'error', id, message: err instanceof Error ? err.message : String(err) })

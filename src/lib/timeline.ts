@@ -14,8 +14,8 @@ const CONTINUATION_RE = /^\s*(?:[>＞→⇒➡]|->)/
 const OPERATION_LINE_RE = /(?:^|[>＞→⇒➡【\[(（「])\s*(?:[OoXx]{5}(?=$|[^A-Za-z0-9]|[Aa]uto)|[Aa]uto)/
 // 上一行以 > 或 → 結尾，代表這行是被換行切開的後半段（"0:30 可蘿>OOOOO >"）
 const WRAPPED_RE = /[>＞→⇒➡]\s*$/
-// 第一個時間行之前的開場設定，例如 "戰鬥開始Auto on（xxxoo）"
-const BATTLE_START_RE = /^\s*(?:戰鬥開始|战斗开始|開場|开场|開局|开局)/
+// 第一個時間行之前的開場設定，例如 "戰鬥開始Auto on（xxxoo）"、日服表格的 "開幕 OOOOX ON"
+const BATTLE_START_RE = /^\s*(?:戰鬥開始|战斗开始|戦闘開始|バトル開始|開場|开场|開局|开局|開幕|开幕)/
 
 /**
  * - time：行首有時間
