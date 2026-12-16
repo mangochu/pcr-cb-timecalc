@@ -1,5 +1,5 @@
 {
-  "versions": {"jp":"10071800","tw":"620018","cn":"202607231828"},
+  "versions": {"jp":"10071810","tw":"620024","cn":"202607231828"},
   "units": [
     {"id":100101,"jp":"ヒヨリ","kana":"ひより","tw":"日和","cn":"日和莉","range":200,"element":1,"attackType":1,"role":1,"icons":[3,6]},
     {"id":100201,"jp":"ユイ","kana":"ゆい","tw":"優衣","cn":"优衣","range":800,"element":4,"attackType":2,"role":6,"icons":[3,6]},
@@ -343,7 +343,7 @@
     {"id":139901,"jp":"ルイズマリー（サマー）","kana":"るいずまりー","tw":"露易絲瑪莉（夏日）","range":757,"element":2,"attackType":2,"role":3,"icons":[3]},
     {"id":140001,"jp":"クレジッタ（サマー）","kana":"くれじった","tw":"克蕾琪塔（夏日）","range":730,"element":1,"attackType":2,"role":3,"icons":[3]},
     {"id":140101,"jp":"フブキ（サマー）","kana":"ふぶき","tw":"布武機（夏日）","range":376,"element":5,"attackType":1,"role":2,"icons":[3]},
-    {"id":140201,"jp":"ヴァンピィ（サマー）","kana":"うぁんぴぃ","range":582,"element":2,"attackType":2,"role":2,"icons":[3]},
+    {"id":140201,"jp":"ヴァンピィ（サマー）","kana":"うぁんぴぃ","tw":"班比（夏日）","range":582,"element":2,"attackType":2,"role":2,"icons":[3]},
     {"id":140301,"jp":"ティア","kana":"てぃあ","range":744,"element":2,"attackType":2,"role":4,"icons":[3]},
     {"id":140401,"jp":"リーザ","kana":"りーざ","range":780,"element":3,"attackType":1,"role":8,"icons":[3]},
     {"id":140501,"jp":"ヴルム（ヴァルムドラッヘ）","kana":"うるむ","range":396,"element":5,"attackType":1,"role":5,"icons":[3]},
