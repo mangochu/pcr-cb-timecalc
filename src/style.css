@@ -1637,6 +1637,10 @@ textarea,
   overscroll-behavior: contain;
 }
 
+.changelog-tabs {
+  margin-bottom: 12px;
+}
+
 .changelog-entry h3 {
   margin: 0 0 6px;
   font-family: var(--mono);
