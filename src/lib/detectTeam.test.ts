@@ -279,6 +279,13 @@ describe('convertNames', () => {
     expect(tw('水クレ')).toBe('克蕾琪塔（夏日）')
     expect(tw('ニャル')).toBe('凱留（新年）')
   })
+
+  it('reads short names users reported', () => {
+    const tw = (name: string) => convertNames(`0:10 ${name}>OOOOO`, 'tw').text.slice(5, -6)
+    expect(tw('泳班')).toBe('班比（夏日）')
+    expect(tw('伊邪')).toBe('薇歐莉特（黃泉鯨命）')
+    expect(tw('阿晶')).toBe('拉比林斯達（始源）')
+  })
 })
 
 describe('choiceName', () => {

@@ -121,7 +121,7 @@ export const NAME_LANGS: { value: NameLang; label: string; short: string }[] = [
 
 /**
  * 日文版本名 → 台服／國服版本名（サマー → 夏日），從兩邊都有的角色配出來。
- * 台服還沒出的角色（ヴァンピィ（サマー））靠這個也能用台服的版本名和其他叫法
+ * 台服還沒出的角色（クルル（クリスマス））靠這個也能用台服的版本名和其他叫法
  */
 function versionPairs(units: Unit[], lang: 'tw' | 'cn'): Map<string, string> {
   const pairs = new Map<string, string>()

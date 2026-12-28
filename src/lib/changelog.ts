@@ -6,6 +6,10 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-28',
+    items: ['角色資料更新：台服新增班比（夏日）、媞雅的譯名，日服新增イロハ、ミミ的聖誕版', '認得使用者回報的簡稱：泳班、伊邪、阿晶'],
+  },
+  {
     date: '2026-12-14',
     items: [
       '設定重新排版：分成顯示、換算結果上色、角色、協助改善幾區；上色設定旁邊直接預覽效果',
