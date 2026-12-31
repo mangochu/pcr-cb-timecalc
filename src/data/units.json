@@ -1,5 +1,5 @@
 {
-  "versions": {"jp":"10071920","tw":"620030","cn":"202607231828"},
+  "versions": {"jp":"10072000","tw":"620030","cn":"202607231828"},
   "units": [
     {"id":100101,"jp":"ヒヨリ","kana":"ひより","tw":"日和","cn":"日和莉","range":200,"element":1,"attackType":1,"role":1,"icons":[3,6]},
     {"id":100201,"jp":"ユイ","kana":"ゆい","tw":"優衣","cn":"优衣","range":800,"element":4,"attackType":2,"role":6,"icons":[3,6]},
@@ -138,6 +138,7 @@
     {"id":114501,"jp":"サレン（クリスマス）","kana":"されん","tw":"咲戀（聖誕節）","cn":"咲恋（圣诞节）","range":150,"element":4,"attackType":1,"role":7,"icons":[3]},
     {"id":114601,"jp":"ユカリ（クリスマス）","kana":"ゆかり","tw":"優花梨（聖誕節）","cn":"由加莉（圣诞节）","range":408,"element":4,"attackType":1,"role":4,"icons":[3]},
     {"id":114701,"jp":"ムイミ（ニューイヤー）","kana":"むいみ","tw":"矛依未（新年）","cn":"矛依未（新年）","range":138,"element":1,"attackType":1,"role":1,"icons":[3]},
+    {"id":114801,"jp":"ラビリスタ（ニューイヤー）","kana":"らびりすた","range":672,"element":1,"attackType":2,"role":2,"icons":[]},
     {"id":115001,"jp":"ネネカ（ニューイヤー）","kana":"ねねか","tw":"似似花（新年）","cn":"似似花（新年）","range":562,"element":3,"attackType":2,"role":3,"icons":[3]},
     {"id":115501,"jp":"コッコロ（儀装束）","kana":"こっころ","tw":"可可蘿（祭服）","cn":"可可萝（礼服）","range":533,"element":3,"attackType":1,"role":1,"icons":[3]},
     {"id":115601,"jp":"ユイ（儀装束）","kana":"ゆい","tw":"優衣（祭服）","cn":"优衣（礼服）","range":578,"element":3,"attackType":2,"role":6,"icons":[3]},
@@ -358,6 +359,7 @@
     {"id":141901,"jp":"クルル（クリスマス）","kana":"くるる","range":420,"element":3,"attackType":2,"role":7,"icons":[3]},
     {"id":142001,"jp":"イロハ（クリスマス）","kana":"いろは","range":289,"element":3,"attackType":1,"role":3,"icons":[3]},
     {"id":142101,"jp":"ミミ（クリスマス）","kana":"みみ","range":493,"element":4,"attackType":1,"role":2,"icons":[3]},
+    {"id":142401,"jp":"エウロス","kana":"えうろす","range":798,"element":3,"attackType":2,"role":3,"icons":[]},
     {"id":180101,"jp":"ヒヨリ（プリンセス）","kana":"ひより","tw":"日和（公主）","cn":"日和莉（公主）","range":199,"element":1,"attackType":1,"role":4,"icons":[3]},
     {"id":180201,"jp":"ユイ（プリンセス）","kana":"ゆい","tw":"優衣（公主）","cn":"优衣（公主）","range":767,"element":4,"attackType":2,"role":1,"icons":[3]},
     {"id":180301,"jp":"レイ（プリンセス）","kana":"れい","tw":"怜（公主）","cn":"怜（公主）","range":377,"element":3,"attackType":1,"role":1,"icons":[3]},
